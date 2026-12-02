@@ -1,4 +1,13 @@
+/**
+- Общие стили для всех страниц.
+- Шрифт, сброс, контейнер, тёмная тема и ripple-эффект.
+ */
+
+/* ==================== ШРИФТ ==================== */
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
+
+/* ==================== БАЗА ==================== */
 
 :root {
     color-scheme: light dark;
@@ -18,16 +27,15 @@ body::-webkit-scrollbar {
     display: none;
 }
 
-body.no-scroll {
-    overflow: hidden;
-}
-
 img {
     -webkit-user-drag: none;
     user-select: none;
 }
 
+/* ==================== КОНТЕЙНЕР ==================== */
+
 .container {
+    width: 100%;
     max-width: 1075px;
     margin-left: auto;
     margin-right: auto;
@@ -37,14 +45,57 @@ img {
 
 @media (max-width: 600px) {
     .container {
-        padding: 0px 14px 0px 14px;
+        padding-left: 14px;
+        padding-right: 14px;
     }
 }
+
+/* ==================== ТЁМНАЯ ТЕМА ==================== */
 
 @media (prefers-color-scheme: dark) {
     body {
         color-scheme: dark;
         background-color: #1B1B1B;
         color: #F2F2F2;
+    }
+}
+
+/* ==================== RIPPLE-ЭФФЕКТ ==================== */
+
+.has-ripple {
+    position: relative;
+    overflow: hidden;
+    transform: translate3d(0, 0, 0);
+}
+
+.has-ripple > :not(.ripple) {
+    position: relative;
+    z-index: 1;
+}
+
+.ripple {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: 50%;
+    background: currentColor;
+    transform: translate3d(0, 0, 0) scale(0);
+    opacity: 0.4;
+    will-change: transform, opacity;
+}
+
+.ripple.ripple-animate {
+    animation: npk-overlap-ripple 0.7s ease-out forwards;
+}
+
+@keyframes npk-overlap-ripple {
+    0% {
+        transform: translate3d(0, 0, 0) scale(0);
+        opacity: 0.4;
+    }
+    100% {
+        transform: translate3d(0, 0, 0) scale(2);
+        opacity: 0;
     }
 }

@@ -1,6 +1,3 @@
-const API_BASE = "/api";
-const SESSION_KEY = "employeeId";
-
 const ENDPOINTS = {
     createOrder: `${API_BASE}/orders`,
     locations: `${API_BASE}/locations`
@@ -175,7 +172,7 @@ function createItem(item) {
                 class="counter-input"
                 value="${item.qty}"
                 min="1"
-                max="99"
+                max="${MAX_QTY}"
                 aria-label="Количество: ${name}"
             >
 
@@ -336,7 +333,7 @@ checkoutForm?.addEventListener("submit", async event => {
     const cart = getCart();
     if (cart.length === 0) return;
 
-    const employeeId = sessionStorage.getItem(SESSION_KEY);
+    const employeeId = getEmployeeId();
 
     if (!employeeId) {
         await showConfirm({
@@ -417,25 +414,8 @@ receiptOverlay?.addEventListener("click", event => {
     }
 });
 
-document.querySelectorAll(".ripple-button").forEach(button => {
-    button.addEventListener("pointerenter", event => {
-        const rect = button.getBoundingClientRect();
-
-        button.style.setProperty("--x", `${event.clientX - rect.left}px`);
-        button.style.setProperty("--y", `${event.clientY - rect.top}px`);
-
-        if (button.disabled) return;
-
-        button.classList.remove("ripple");
-        void button.offsetWidth;
-        button.classList.add("ripple");
-    });
-});
-
 function normalizeCabinetQuery(value) {
-    return String(value ?? "")
-        .toLowerCase()
-        .replaceAll("ё", "е")
+    return normalizeText(value)
         .replaceAll(".", "")
         .replace(/\s+/g, " ")
         .trim();

@@ -31,12 +31,6 @@ https://github.com/Rezzhwxc/buffet-npk.git
 npm install
 ```
 
-Затем установите `dotenv`:
-
-```powershell
-npm install dotenv
-```
-
 ### 4. Настройте API
 
 1. В корне проекта создайте файл `.env.local`.
@@ -47,12 +41,10 @@ npm install dotenv
 
 ### 5. Запустите сервер
 
-Для работы API необходимо запустить серверную часть проекта.
-
-Откройте первый терминал VS Code и выполните:
+Для работы API необходим сервер капчи. Откройте первый терминал VS Code и выполните:
 
 ```powershell
-node server.js
+npm run server
 ```
 
 Не закрывайте терминал во время работы сервера.
@@ -67,7 +59,7 @@ npm run dev
 
 После запуска откройте сайт в браузере:
 
-http://localhost:5173/pages/index.html
+http://localhost:5173/pages/
 
 ### 7. Остановка проекта
 

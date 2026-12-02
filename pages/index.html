@@ -1,122 +1,122 @@
 <!DOCTYPE html>
 <html lang="ru">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="light dark">
-    <link rel="icon" type="image/svg+xml" href="/favicon/NPK.svg">
-    <link rel="stylesheet" href="/styles/styles.css">
-    <link rel="stylesheet" href="/styles/index.css">
-    <title>Студенческий Буфет | НПК</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="/favicon/NPK.svg">
+  <link rel="stylesheet" href="/styles/styles.css">
+  <link rel="stylesheet" href="/styles/index.css">
+  <title>Студенческий Буфет | НПК</title>
 </head>
-
 <body>
-
-    <div class="bunner">
-        <picture>
-            <source srcset="/img/bunnerPart1-mobile.png" media="(max-width: 600px)">
-            <img src="/img/bunnerPart1.png" class="mainBunner" alt="">
-        </picture>
-
-        <div class="parts">
-            <img src="/img/bunnerPart2.png" class="textBunner" alt="">
-            <img src="/img/bunnerPart3.png" class="characterBunner" alt="">
+  <div class="container">
+    <div class="menu">
+      <div>
+        <div class="id-mobile">
+          <h1 class="menu-title">МЕНЮ</h1>
+          <div class="mobile-auth-controls">
+            <span class="menu-user-id" id="mobileId">ID: Не авторизован</span>
+            <button type="button" class="login-button" id="mobileLoginBtn">Войти</button>
+            <button type="button" class="logout-button" id="mobileLogoutBtn" hidden>Выйти</button>
+          </div>
         </div>
+        <ul class="menu-tabs">
+          <li>Все</li>
+          <li>Выпечка</li>
+          <li>Напитки</li>
+          <li>Десерты</li>
+          <li>Заготовки</li>
+          <li>Полуфабрикаты</li>
+        </ul>
+      </div>
+
+      <div class="menu-user-actions">
+        <div class="menu-user-buttons">
+          <a href="/pages/orders.html" class="button menu-orders-button">
+            Заказы
+            <img src="/img/history.png" alt="" class="img-shop">
+          </a>
+          <a href="/pages/basket.html" class="button cart-link">
+            Корзина
+            <span class="cart-badge" hidden>0</span>
+            <img src="/img/bigshop.png" alt="" class="img-shop">
+          </a>
+        </div>
+
+        <div class="menu-user-top">
+          <span class="menu-user-id">ID: Не авторизован</span>
+          <button type="button" class="login-button" id="loginBtn">Войти</button>
+          <button type="button" class="logout-button" id="logoutBtn" hidden>Выйти</button>
+        </div>
+      </div>
     </div>
 
-    <div class="container">
-
-        <div class="menu">
-
-            <div>
-                <div class="id-mobile">
-                    <h1 class="menu-title">МЕНЮ</h1>
-                    <span class="menu-user-id" id="mobileId">ID: Не авторизован</span>
-                </div>
-
-                <ul class="menu-tabs">
-                    <li class="active-filter">Все</li>
-                    <li>Выпечка</li>
-                    <li>Напитки</li>
-                    <li>Десерты</li>
-                    <li>Заготовки</li>
-                    <li>Полуфабрикаты</li>
-                </ul>
-            </div>
-
-            <div class="menu-user-actions">
-
-                <div class="menu-user-buttons">
-
-                    <a href="/pages/orders.html" class="button menu-orders-button">
-                        Заказы
-                        <img src="/img/history.png" alt="" class="img-shop">
-                    </a>
-
-                    <a href="/pages/basket.html" class="button cart-link">
-                        Корзина
-                        <img src="/img/bigshop.png" alt="" class="img-shop">
-                    </a>
-
-                </div>
-
-                <div class="menu-user-top">
-                    <span class="menu-user-id">ID: Не авторизован</span>
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="serch-box">
-            <input id="index-search" type="text" placeholder="Поиск">
-        </div>
-
-        <div class="content">
-
-            <div class="cards-grid"></div>
-
-        </div>
-
+    <div class="serch-box">
+      <input id="index-search" type="text" placeholder="Поиск">
     </div>
 
-    <div class="auth-overlay" id="authOverlay">
-        <div class="auth-modal">
-
-            <h2>АВТОРИЗАЦИЯ</h2>
-
-            <form class="auth-form" id="authForm" novalidate>
-
-                <label for="authInput" class="auth-label">
-                    Введите свой ID:
-                </label>
-
-                <input type="text" id="authInput" placeholder="ID сотрудника" autocomplete="off" spellcheck="false"
-                    inputmode="numeric">
-
-                <div class="custom-captcha-box">
-                    <div class="custom-captcha-row">
-                        <img id="captchaImage" class="custom-captcha-img" alt="Код с картинки">
-                        <button type="button" id="refreshCaptchaBtn" class="custom-captcha-refresh"
-                            title="Обновить капчу" aria-label="Обновить капчу">↻</button>
-                    </div>
-                    <input type="text" id="captchaInput" placeholder="Введите код с картинки" autocomplete="off"
-                        spellcheck="false" maxlength="8">
-                </div>
-
-                <p class="auth-error" id="authError" role="alert"></p>
-
-                <button type="submit" id="authBtn">Войти</button>
-
-            </form>
-
-        </div>
+    <div class="content">
+      <div class="cards-grid"></div>
     </div>
+  </div>
 
-    <script src="/cart.js"></script>
-    <script src="/script.js"></script>
-    <script src="/search.js"></script>
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-modal">
+      <h2>АВТОРИЗАЦИЯ</h2>
+      <form class="auth-form" id="authForm" novalidate>
+        <div class="auth-field">
+          <label for="authInput" class="auth-field-label">ID сотрудника</label>
+          <input type="text" id="authInput" placeholder="Введите свой ID" autocomplete="off" spellcheck="false" inputmode="numeric">
+        </div>
+
+        <div class="auth-field">
+          <label for="authEmail" class="auth-field-label">Электронная почта</label>
+          <input type="email" id="authEmail" placeholder="Введите почту" autocomplete="email" spellcheck="false">
+        </div>
+
+        <div class="custom-captcha-box">
+          <label for="captchaInput" class="auth-field-label">Проверка CAPTCHA</label>
+          <div class="custom-captcha-row">
+            <img id="captchaImage" class="custom-captcha-img" alt="Код с картинки">
+            <button type="button" id="refreshCaptchaBtn" class="custom-captcha-refresh" title="Обновить капчу" aria-label="Обновить капчу">↻</button>
+          </div>
+          <input type="text" id="captchaInput" placeholder="Введите код с картинки" autocomplete="off" spellcheck="false" maxlength="8">
+        </div>
+
+        <p class="auth-error" id="authError" role="alert"></p>
+        <button type="submit" id="authBtn" disabled>Получить код на почту</button>
+        <p class="auth-hint">Сначала пройдите проверку CAPTCHA</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="auth-overlay hidden" id="codeOverlay">
+    <div class="auth-modal">
+      <button type="button" class="auth-close" id="codeClose" aria-label="Закрыть">×</button>
+      <h2>ПОДТВЕРЖДЕНИЕ</h2>
+      <form class="auth-form" id="codeForm" novalidate>
+        <p class="auth-label auth-label-wrap">Код отправлен на <b id="codeEmailShown"></b></p>
+
+        <div class="code-boxes" id="codeBoxes">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
+        </div>
+
+        <p class="auth-error" id="codeError" role="alert"></p>
+        <button type="submit" id="codeBtn" disabled>Подтвердить</button>
+        <button type="button" class="code-resend" id="resendBtn" disabled>Отправить ещё раз <span id="resendTimer"></span></button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/cart.js"></script>
+  <script src="/script.js"></script>
+  <script src="/search.js"></script>
 </body>
-
 </html>

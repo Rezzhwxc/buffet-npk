@@ -1,29 +1,9 @@
-const API_BASE = "/api";
-const SESSION_KEY = "employeeId";
-
 // В самом модуле 1С фигурирует путь /hs/api/orders/history; проверь точный шаблон URL в конфигураторе
 const ENDPOINTS = {
     ordersHistory: `${API_BASE}/orders/history`
 };
 
 const ordersListEl = document.querySelector(".orders-list");
-
-function getEmployeeId() {
-    try {
-        return sessionStorage.getItem(SESSION_KEY)?.trim() || "";
-    } catch {
-        return "";
-    }
-}
-
-function formatMoney(value) {
-    const num = Number(value);
-    const safe = Number.isFinite(num) ? num : 0;
-    return `${new Intl.NumberFormat("ru-RU", {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-    }).format(safe)}₽`;
-}
 
 function formatOrderDate(rawDate) {
     if (!rawDate) return "";
@@ -86,7 +66,7 @@ function createOrderCard(order) {
 
         const priceSpan = document.createElement("span");
         const rowSum = item.sum !== undefined ? item.sum : (Number(item.price) || 0) * (Number(item.qty) || 0);
-        priceSpan.textContent = formatMoney(rowSum);
+        priceSpan.textContent = formatPrice(rowSum);
 
         const cabSpan = document.createElement("span");
         cabSpan.className = "order-cabinet";
@@ -106,7 +86,7 @@ function createOrderCard(order) {
     totalLine.className = "order-total-line";
 
     const totalValue = document.createElement("strong");
-    totalValue.textContent = formatMoney(order.total);
+    totalValue.textContent = formatPrice(order.total);
 
     totalDiv.append(totalLabel, totalLine, totalValue);
 

@@ -1,5 +1,14 @@
+/**
+ * Корзина: хранение в localStorage и операции с товарами.
+ * Используется на страницах меню и корзины.
+ */
+
+/* ==================== НАСТРОЙКИ ==================== */
+
 const CART_KEY = "cart";
 const MAX_QTY = 99;
+
+/* ==================== ХРАНИЛИЩЕ ==================== */
 
 function getCart() {
     try {
@@ -13,10 +22,13 @@ function getCart() {
 function saveCart(cart) {
     try {
         localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        window.dispatchEvent(new Event("cart:updated"));
     } catch (error) {
         console.error(error);
     }
 }
+
+/* ==================== ОПЕРАЦИИ ==================== */
 
 function addToCart(product) {
     const code = String(product.code ?? "");
@@ -40,11 +52,18 @@ function addToCart(product) {
 }
 
 function setQty(code, qty) {
+    const numQty = Math.floor(Number(qty));
+
+    if (!Number.isFinite(numQty) || numQty <= 0) {
+        removeFromCart(code);
+        return;
+    }
+
     const cart = getCart();
     const item = cart.find(i => i.code === code);
     if (!item) return;
 
-    item.qty = Math.min(Math.max(Math.floor(qty) || 1, 1), MAX_QTY);
+    item.qty = Math.min(Math.max(numQty, 1), MAX_QTY);
     saveCart(cart);
 }
 
@@ -56,6 +75,8 @@ function clearCart() {
     saveCart([]);
 }
 
+/* ==================== ИТОГИ ==================== */
+
 function getTotals(cart = getCart()) {
     return cart.reduce(
         (acc, i) => ({
@@ -64,13 +85,4 @@ function getTotals(cart = getCart()) {
         }),
         { count: 0, total: 0 }
     );
-}
-
-function formatPrice(value) {
-    return new Intl.NumberFormat("ru-RU", {
-        style: "currency",
-        currency: "RUB",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-    }).format(value);
 }

@@ -1,11 +1,13 @@
+/**
+ * Поиск по меню на главной странице.
+ * Фильтрует товары по названию с учётом выбранной категории.
+ */
+
+/* ==================== НАСТРОЙКИ ==================== */
+
 const searchInput = document.getElementById("index-search");
 
-function normalizeText(value) {
-    return String(value ?? "")
-        .toLowerCase()
-        .replaceAll("ё", "е")
-        .trim();
-}
+/* ==================== ПОИСК ==================== */
 
 function applySearch() {
     const baseList = typeof getFilteredByCategory === "function"
@@ -41,6 +43,8 @@ function debounce(fn, delay = 200) {
         timer = setTimeout(() => fn(...args), delay);
     };
 }
+
+/* ==================== ИНИЦИАЛИЗАЦИЯ ==================== */
 
 if (searchInput) {
     searchInput.addEventListener("input", debounce(applySearch, 200));
