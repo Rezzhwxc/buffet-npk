@@ -34,14 +34,14 @@
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  color: #3759c0;
+  color: #777;
   font-size: 15px;
   text-decoration: none;
   transition: color .25s ease;
 }
 
 .orders-back:hover {
-  color: #2e4da8;
+  color: #3759c0;
 }
 
 /* ==================== 2. СПИСОК И КАРТОЧКА ЗАКАЗА ==================== */
@@ -319,11 +319,11 @@
   }
 
   .orders-back {
-    color: #7d9bff;
+    color: #aaa;
   }
 
   .orders-back:hover {
-    color: #a4b8ff;
+    color: #7d9bff;
   }
 
   .order-card {

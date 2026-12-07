@@ -41,13 +41,13 @@
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  color: #3759c0;
+  color: #999;
   font-size: 15px;
   text-decoration: none;
   transition: color .25s ease;
 }
 
-.back-to-menu:hover { color: #2e4da8; }
+.back-to-menu:hover { color: #3759c0; }
 
 /* ==================== 2. СЕТКА СОДЕРЖИМОГО ==================== */
 
@@ -934,9 +934,9 @@
 
   .basket-title { color: #f2f2f2; }
 
-  .back-to-menu { color: #7d9bff; }
+  .back-to-menu { color: #aaa; }
 
-  .back-to-menu:hover { color: #a4b8ff; }
+  .back-to-menu:hover { color: #7d9bff; }
 
   .cart-items-panel,
   .order-summary {
