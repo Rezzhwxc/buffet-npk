@@ -85,7 +85,8 @@ function spawnRipple(button, clientX, clientY) {
 
     ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
 
-    button.appendChild(ripple);
+    const rippleHost = button.querySelector(".ripple-layer") || button;
+    rippleHost.appendChild(ripple);
 
     void ripple.offsetWidth;
     ripple.classList.add("ripple-animate");

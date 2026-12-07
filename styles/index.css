@@ -1,13 +1,13 @@
 /**
-- Главная страница: меню, карточки товаров и авторизация.
-- Порядок разделов:
-- 1. Переменные
-- 2. Шапка меню и поиск
-- 3. Карточки товаров
-- 4. Авторизация
-- 5. Адаптив
-- 6. Тёмная тема
-- 7. Уменьшение анимации
+ * Главная страница: меню, карточки товаров и авторизация.
+ * Порядок разделов:
+ * 1. Переменные
+ * 2. Шапка меню и поиск
+ * 3. Карточки товаров
+ * 4. Авторизация
+ * 5. Адаптив
+ * 6. Тёмная тема
+ * 7. Уменьшение анимации
  */
 
 /* ==================== 1. ПЕРЕМЕННЫЕ ==================== */
@@ -16,6 +16,20 @@
   --color-primary: #3A5EC3;
   --color-primary-hover: #304FA8;
   --color-white: #FFFFFF;
+
+  --surface-bg: #FFFFFF;
+  --surface-elevated: #F4F5F8;
+  --surface-input: #FFFFFF;
+  --surface-overlay: rgba(20, 24, 34, 0.55);
+
+  --text-main: #18181B;
+  --text-muted: #5F636E;
+  --text-subtle: #7A7F8A;
+
+  --border-subtle: #D8DCE3;
+  --border-strong: #B8BEC9;
+  --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.18);
+  --shadow-dropdown: 0 12px 32px rgba(15, 23, 42, 0.16);
 }
 
 /* ==================== 2. ШАПКА МЕНЮ И ПОИСК ==================== */
@@ -35,7 +49,7 @@
 
 .menu-title {
   margin: 0;
-  color: #fff;
+  color: var(--text-main);
   font-size: 32px;
   font-weight: 700;
 }
@@ -62,10 +76,10 @@
   flex: 0 0 auto;
   min-height: 40px;
   padding: 8px 14px;
-  background: #242426;
-  border: 1px solid #444549;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  color: #B8BBC2;
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.05em;
@@ -78,24 +92,24 @@
 }
 
 .menu-tabs li:hover {
-  background: #2C2D30;
-  border-color: #62656C;
-  color: #F2F3F5;
+  background: #EAECEF;
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 .menu-tabs li.active {
-  background: #2A2B2E;
-  border-color: #4D4F54;
+  background: var(--surface-bg);
+  border-color: var(--border-strong);
   border-top: 2px solid var(--color-primary);
-  color: var(--color-white);
+  color: var(--text-main);
   font-weight: 600;
 }
 
 .menu-tabs li.active:hover {
-  background: #2F3034;
-  border-color: #5E6168;
+  background: var(--surface-bg);
+  border-color: var(--border-strong);
   border-top-color: var(--color-primary);
-  color: var(--color-white);
+  color: var(--text-main);
 }
 
 /* Блок пользователя */
@@ -123,6 +137,7 @@
 }
 
 .menu-user-buttons .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -154,25 +169,31 @@
   object-fit: contain;
 }
 
-/* Счётчик товаров в корзине */
+/* Счётчик товаров в корзине (кружочек в правом верхнем углу) */
 .cart-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
+  min-width: 22px;
+  height: 22px;
   padding: 0 6px;
-  border-radius: 20px;
-  background: var(--color-white);
-  color: var(--color-primary);
+  border-radius: 999px;
+  background: #BA2F2F;
+  color: var(--color-white);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 .cart-badge[hidden] { display: none; }
 
 .menu-user-id {
+  color: var(--text-muted);
   font-size: 16px;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -201,11 +222,16 @@
   height: 40px;
   padding: 12px 16px;
   background-color: #f3f1f1;
+  color: var(--text-main);
   border: none;
   border-radius: 12px;
   outline: none;
   font-family: 'Inter';
   font-size: 16px;
+}
+
+#index-search::placeholder {
+  color: var(--text-subtle);
 }
 
 /* Вход / выход */
@@ -218,8 +244,8 @@
   justify-content: center;
   padding: 4px 10px;
   background: transparent;
-  color: #A8A8A8;
-  border: 1px solid rgba(128, 128, 128, 0.35);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   font-family: inherit;
   font-size: 12px;
@@ -232,16 +258,16 @@
 
 .menu-user-top .login-button:hover,
 .mobile-auth-controls .login-button:hover {
-  color: #fff;
-  border-color: rgba(128, 128, 128, 0.65);
-  background: rgba(128, 128, 128, 0.08);
+  color: var(--text-main);
+  border-color: var(--border-strong);
+  background: rgba(58, 94, 195, 0.06);
 }
 
 .menu-user-top .logout-button:hover,
 .mobile-auth-controls .logout-button:hover {
-  color: #E98989;
-  border-color: rgba(217, 74, 74, 0.45);
-  background: rgba(217, 74, 74, 0.08);
+  color: #C92A2A;
+  border-color: rgba(201, 42, 42, 0.45);
+  background: rgba(201, 42, 42, 0.08);
 }
 
 .menu-user-top .login-button:active,
@@ -268,7 +294,8 @@
   display: flex;
   flex-direction: column;
   padding: 20px;
-  border: 1px solid #848484;
+  background-color: #FFFFFF;
+  border: 1px solid rgb(212, 212, 212);
   border-radius: 12px;
 }
 
@@ -303,7 +330,6 @@
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-  text-overflow: ellipsis;
   margin-bottom: 8px;
   color: #000;
   font-size: 16px;
@@ -384,16 +410,35 @@
 
 .card-counter-value {
   flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   text-align: center;
   color: var(--color-white);
+  font-family: inherit;
   font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  outline: none;
+  cursor: text;
+  caret-color: var(--color-white);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-counter-value:hover:not(:focus) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.card-counter-value:focus {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* ==================== 4. АВТОРИЗАЦИЯ ==================== */
 
-/* Окно и подложка */
 .auth-overlay {
   position: fixed;
   inset: 0;
@@ -403,14 +448,13 @@
   padding: 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(16px);
+  background: rgba(15, 18, 26, 0.45);
+  backdrop-filter: blur(12px);
   z-index: 9999;
 }
 
 .auth-overlay.hidden { display: none; }
 
-/* Пока открыто окно авторизации, страница не прокручивается */
 html:has(.auth-overlay:not(.hidden)),
 body:has(.auth-overlay:not(.hidden)) {
   overflow: hidden;
@@ -422,71 +466,80 @@ body:has(.auth-overlay:not(.hidden)) {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
   width: 100%;
-  max-width: 460px;
+  max-width: 420px;
   margin: auto;
-  padding: 40px 48px;
-  border-radius: 18px;
-  color: #fff;
+  padding: 34px 34px 30px;
+  background: var(--surface-bg);
+  border: 0;
+  border-radius: 20px;
+  color: var(--text-main);
   text-align: left;
   user-select: none;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.22);
   overflow: hidden;
+  animation: auth-modal-in 0.22s ease-out;
 }
 
-.auth-modal::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  background: linear-gradient(125deg, #3A5EC3, #4980AB, #569E95);
-  border-radius: inherit;
-  z-index: -1;
+@keyframes auth-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* Кнопка закрытия */
 .auth-modal button.auth-close {
   position: absolute;
-  top: 12px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-subtle);
   font-family: inherit;
-  font-size: 25px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
-  transition: background 0.2s ease, transform 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .auth-modal button.auth-close:hover {
-  background: rgba(255, 255, 255, 0.3);
-  transform: scale(1.08);
+  background: var(--surface-elevated);
+  color: var(--text-main);
 }
 
 .auth-modal button.auth-close:active { transform: scale(0.94); }
 
-/* Форма и поля */
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   width: 100%;
-  max-width: 440px;
 }
 
 .auth-modal h2 {
+  display: block;
   margin: 0;
-  font-size: 24px;
+  color: var(--text-main);
+  font-size: 17px;
   font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+#authOverlay .auth-modal h2 {
+  font-size: 16px;
   letter-spacing: 0.02em;
 }
 
@@ -499,36 +552,55 @@ body:has(.auth-overlay:not(.hidden)) {
 
 .auth-field-label,
 .auth-label {
-  font-size: 15px;
-  font-weight: 500;
+  color: var(--text-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .auth-label-wrap {
   margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
+  text-transform: none;
   overflow-wrap: anywhere;
 }
 
 .auth-hint {
-  margin: -6px 0 0;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.82);
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--text-subtle);
+  text-align: center;
 }
 
 .auth-modal input {
   width: 100%;
   padding: 14px 16px;
-  border: none;
-  border-radius: 10px;
+  background-color: var(--surface-elevated);
+  color: var(--text-main);
+  border: 1px solid transparent;
+  border-radius: 12px;
   outline: none;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 15px;
   text-align: left;
-  transition: box-shadow 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.auth-modal input:focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55); }
+.auth-modal input::placeholder {
+  color: var(--text-subtle);
+}
 
-/* Капча */
+.auth-modal input:focus {
+  background-color: var(--surface-bg);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(58, 94, 195, 0.12);
+}
+
 .custom-captcha-box {
   display: flex;
   flex-direction: column;
@@ -536,19 +608,53 @@ body:has(.auth-overlay:not(.hidden)) {
   width: 100%;
 }
 
+.custom-captcha-box[hidden] { display: none; }
+
+.custom-captcha-box.is-revealed {
+  animation: auth-captcha-in 0.25s ease-out;
+}
+
+@keyframes auth-captcha-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.custom-captcha-box.is-revealed .custom-captcha-img {
+  animation: auth-captcha-glow 0.9s ease-out;
+}
+
+@keyframes auth-captcha-glow {
+  0% { box-shadow: 0 0 0 0 rgba(58, 94, 195, 0.4); }
+  100% { box-shadow: 0 0 0 10px rgba(58, 94, 195, 0); }
+}
+
+.captcha-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .custom-captcha-row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 10px;
   width: 100%;
 }
 
 .custom-captcha-img {
   flex: 1;
-  height: 74px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background-color: #18181c;
+  height: 72px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background-color: #F6F7FA;
   object-fit: cover;
 }
 
@@ -557,81 +663,87 @@ body:has(.auth-overlay:not(.hidden)) {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 54px;
-  height: 74px;
+  width: 52px;
+  height: 72px;
   padding: 0;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 10px;
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 12px;
   font-family: inherit;
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .auth-modal button.custom-captcha-refresh:hover {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.65);
+  background: rgba(58, 94, 195, 0.1);
+  color: var(--color-primary);
 }
 
-/* Основная кнопка */
 .auth-modal button[type="submit"] {
   position: relative;
   width: 100%;
   padding: 15px 18px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-white);
+  border: 0;
+  border-radius: 12px;
   font-family: inherit;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
   overflow: hidden;
-  transition: background 0.3s, transform 0.2s;
+  box-shadow: 0 10px 24px rgba(58, 94, 195, 0.24);
+  transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
 }
 
-.auth-modal button[type="submit"]::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.4), transparent);
-  transition: left 0.6s ease;
+.auth-modal button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  box-shadow: 0 12px 28px rgba(58, 94, 195, 0.3);
 }
 
-.auth-modal button[type="submit"]:hover { background: rgba(255, 255, 255, 0.25); }
-.auth-modal button[type="submit"]:hover::before { left: 100%; }
-.auth-modal button:active { transform: scale(0.97); }
+.auth-modal button:active:not(:disabled) { transform: scale(0.985); }
+
+.auth-modal button[type="submit"].is-nudged {
+  animation: auth-btn-nudge 0.45s ease;
+}
+
+@keyframes auth-btn-nudge {
+  0% { transform: scale(1) translateX(0); }
+  12% { transform: scale(0.97) translateX(-5px); }
+  28% { transform: scale(0.98) translateX(5px); }
+  44% { transform: scale(0.985) translateX(-4px); }
+  60% { transform: scale(0.99) translateX(4px); }
+  76% { transform: scale(1.005) translateX(-2px); }
+  100% { transform: scale(1) translateX(0); }
+}
 
 .auth-modal button[type="submit"]:disabled {
-  opacity: 0.48;
+  background: var(--surface-elevated);
+  color: var(--text-subtle);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
-.auth-modal button[type="submit"]:disabled:hover { background: rgba(255, 255, 255, 0.14); }
-.auth-modal button[type="submit"]:disabled:hover::before { left: -100%; }
-.auth-modal button[type="submit"]:disabled:active { transform: none; }
-
-/* Ошибки */
 .auth-error {
   width: 100%;
   margin: 0;
-  padding: 10px 14px;
-  background: rgba(90, 10, 20, 0.5);
+  padding: 10px 12px;
+  background: rgba(217, 74, 74, 0.08);
+  border: 0;
   border-radius: 10px;
-  font-size: 15px;
-  line-height: 1.4;
+  color: #B91C1C;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .auth-error:empty { display: none; }
 
 .auth-modal input.input-error {
-  box-shadow: 0 0 0 1px #ff8f8f;
+  border-color: #D94A4A;
+  box-shadow: 0 0 0 3px rgba(217, 74, 74, 0.14);
   animation: input-shake 0.35s ease;
 }
 
@@ -642,41 +754,43 @@ body:has(.auth-overlay:not(.hidden)) {
   75% { transform: translateX(-3px); }
 }
 
-/* Код из письма */
 .code-boxes {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
 }
 
 .auth-modal .code-boxes input {
   width: 100%;
   max-width: 54px;
-  height: 60px;
+  height: 58px;
   padding: 0;
   text-align: center;
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 600;
 }
 
 .auth-modal button.code-resend {
+  align-self: flex-start;
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.82);
+  padding: 0;
+  color: var(--text-muted);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
+  transition: color 0.2s ease;
 }
 
 .auth-modal button.code-resend:hover:not(:disabled) {
-  color: #fff;
-  text-decoration: underline;
+  color: var(--color-primary);
+  text-decoration: none;
 }
 
 .auth-modal button.code-resend:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -810,6 +924,44 @@ body:has(.auth-overlay:not(.hidden)) {
 /* ==================== 6. ТЁМНАЯ ТЕМА ==================== */
 
 @media (prefers-color-scheme: dark) {
+  :root {
+    --surface-bg: #242426;
+    --surface-elevated: #2C2D30;
+    --surface-input: #18181A;
+    --surface-overlay: rgba(12, 12, 14, 0.78);
+
+    --text-main: #F2F2F2;
+    --text-muted: #B8BBC2;
+    --text-subtle: #8E929B;
+
+    --border-subtle: #3C3E44;
+    --border-strong: #555861;
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
+    --shadow-dropdown: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .menu-title { color: #FFFFFF; }
+
+  .menu-tabs li:hover {
+    background: #2C2D30;
+    border-color: #62656C;
+    color: #F2F3F5;
+  }
+
+  .menu-tabs li.active {
+    background: #2A2B2E;
+    border-color: #4D4F54;
+    border-top: 2px solid var(--color-primary);
+    color: var(--color-white);
+  }
+
+  .menu-tabs li.active:hover {
+    background: #2F3034;
+    border-color: #5E6168;
+    border-top-color: var(--color-primary);
+    color: var(--color-white);
+  }
+
   #index-search {
     background-color: rgb(44, 44, 44);
     color: #fff;
@@ -818,6 +970,20 @@ body:has(.auth-overlay:not(.hidden)) {
   .menu-user-id {
     color: #F2F2F2;
     opacity: 0.75;
+  }
+
+  .menu-user-top .login-button:hover,
+  .mobile-auth-controls .login-button:hover {
+    color: #fff;
+    border-color: rgba(128, 128, 128, 0.65);
+    background: rgba(128, 128, 128, 0.08);
+  }
+
+  .menu-user-top .logout-button:hover,
+  .mobile-auth-controls .logout-button:hover {
+    color: #E98989;
+    border-color: rgba(217, 74, 74, 0.45);
+    background: rgba(217, 74, 74, 0.08);
   }
 
   .card {
@@ -833,22 +999,41 @@ body:has(.auth-overlay:not(.hidden)) {
   .card-title { color: #F2F2F2; }
   .card-price { color: #fff; }
 
-  .auth-modal input {
-    background-color: #252525;
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+  .auth-modal button.auth-close:hover,
+  .auth-modal button.custom-captcha-refresh:hover {
+    background: #35373B;
+    border-color: #555861;
+    color: #FFFFFF;
   }
 
-  .auth-modal input::placeholder { color: #A5A5A5; }
+  .auth-modal button[type="submit"]:disabled {
+    background: #2C2E33;
+    border-color: #3A3C42;
+    color: #777A84;
+  }
+
+  .auth-error {
+    background: rgba(217, 74, 74, 0.12);
+    color: #F29B9B;
+  }
 }
 
 /* ==================== 7. УМЕНЬШЕНИЕ АНИМАЦИИ ==================== */
 
 @media (prefers-reduced-motion: reduce) {
+  .auth-modal { animation: none; }
+
   .auth-modal input.input-error { animation: none; }
+
+  .custom-captcha-box.is-revealed { animation: none; }
+
+  .custom-captcha-box.is-revealed .custom-captcha-img { animation: none; }
+
+  .auth-modal button[type="submit"].is-nudged { animation: none; }
 
   .menu-tabs li,
   .card-btn,
   .card-counter-btn,
-  .auth-modal button.auth-close { transition: none; }
+  .auth-modal button.auth-close,
+  .auth-modal button.custom-captcha-refresh { transition: none; }
 }

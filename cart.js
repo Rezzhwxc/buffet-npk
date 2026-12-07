@@ -86,3 +86,25 @@ function getTotals(cart = getCart()) {
         { count: 0, total: 0 }
     );
 }
+
+/* ==================== СЧЁТЧИК В КНОПКЕ ==================== */
+
+function updateCartBadge() {
+    const badges = document.querySelectorAll(".cart-badge");
+    if (!badges.length) return;
+
+    const { count } = getTotals();
+
+    badges.forEach(badge => {
+        badge.textContent = String(count);
+        badge.hidden = false;
+    });
+}
+
+document.addEventListener("DOMContentLoaded", updateCartBadge);
+window.addEventListener("cart:updated", updateCartBadge);
+window.addEventListener("storage", event => {
+    if (event.key === CART_KEY) {
+        updateCartBadge();
+    }
+});

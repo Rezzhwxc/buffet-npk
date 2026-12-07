@@ -38,8 +38,9 @@
             <img src="/img/history.png" alt="" class="img-shop">
           </a>
           <a href="/pages/basket.html" class="button cart-link">
+            <span class="ripple-layer" aria-hidden="true"></span>
             Корзина
-            <span class="cart-badge" hidden>0</span>
+            <span class="cart-badge">0</span>
             <img src="/img/bigshop.png" alt="" class="img-shop">
           </a>
         </div>
@@ -63,40 +64,36 @@
 
   <div class="auth-overlay" id="authOverlay">
     <div class="auth-modal">
-      <h2>АВТОРИЗАЦИЯ</h2>
+      <h2>Вход</h2>
       <form class="auth-form" id="authForm" novalidate>
         <div class="auth-field">
-          <label for="authInput" class="auth-field-label">ID сотрудника</label>
+          <label for="authInput" class="auth-field-label">ID</label>
           <input type="text" id="authInput" placeholder="Введите свой ID" autocomplete="off" spellcheck="false" inputmode="numeric">
         </div>
 
-        <div class="auth-field">
-          <label for="authEmail" class="auth-field-label">Электронная почта</label>
-          <input type="email" id="authEmail" placeholder="Введите почту" autocomplete="email" spellcheck="false">
-        </div>
-
-        <div class="custom-captcha-box">
-          <label for="captchaInput" class="auth-field-label">Проверка CAPTCHA</label>
+        <div class="custom-captcha-box" hidden>
+          <div class="captcha-label-row">
+            <label for="captchaInput" class="auth-field-label">Проверка CAPTCHA</label>
+          </div>
           <div class="custom-captcha-row">
             <img id="captchaImage" class="custom-captcha-img" alt="Код с картинки">
             <button type="button" id="refreshCaptchaBtn" class="custom-captcha-refresh" title="Обновить капчу" aria-label="Обновить капчу">↻</button>
           </div>
-          <input type="text" id="captchaInput" placeholder="Введите код с картинки" autocomplete="off" spellcheck="false" maxlength="8">
+          <input type="text" id="captchaInput" placeholder="Введите буквы с картинки" autocomplete="off" spellcheck="false" maxlength="8">
         </div>
 
         <p class="auth-error" id="authError" role="alert"></p>
         <button type="submit" id="authBtn" disabled>Получить код на почту</button>
-        <p class="auth-hint">Сначала пройдите проверку CAPTCHA</p>
+        <p class="auth-hint" id="authHint">Введите ID, чтобы продолжить</p>
       </form>
     </div>
   </div>
 
   <div class="auth-overlay hidden" id="codeOverlay">
     <div class="auth-modal">
-      <button type="button" class="auth-close" id="codeClose" aria-label="Закрыть">×</button>
       <h2>ПОДТВЕРЖДЕНИЕ</h2>
       <form class="auth-form" id="codeForm" novalidate>
-        <p class="auth-label auth-label-wrap">Код отправлен на <b id="codeEmailShown"></b></p>
+        <p class="auth-label auth-label-wrap" id="codeInfoText">Код отправлен на привязанную почту <b id="codeEmailShown"></b></p>
 
         <div class="code-boxes" id="codeBoxes">
           <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code">

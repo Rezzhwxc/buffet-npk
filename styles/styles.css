@@ -1,6 +1,6 @@
 /**
-- Общие стили для всех страниц.
-- Шрифт, сброс, контейнер, тёмная тема и ripple-эффект.
+ * Общие стили для всех страниц.
+ * Шрифт, сброс, контейнер, тёмная тема и ripple-эффект.
  */
 
 /* ==================== ШРИФТ ==================== */
@@ -68,7 +68,20 @@ img {
     transform: translate3d(0, 0, 0);
 }
 
-.has-ripple > :not(.ripple) {
+.cart-link.has-ripple {
+  overflow: visible;
+}
+
+.ripple-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.has-ripple > :not(.ripple):not(.ripple-layer):not(.cart-badge) {
     position: relative;
     z-index: 1;
 }

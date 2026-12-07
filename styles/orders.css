@@ -15,7 +15,7 @@
   min-height: 100vh;
   padding-top: 42px;
   padding-bottom: 60px;
-  background-color: #edf6fc;
+  background-color: #fff;
 }
 
 .orders-header {
@@ -23,7 +23,7 @@
 }
 
 .orders-title {
-  margin: 0;
+  margin: 0 0 8px;
   color: #292929;
   font-size: 32px;
   font-weight: 700;
@@ -33,16 +33,15 @@
 .orders-back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  color: #777;
+  gap: 14px;
+  color: #3759c0;
   font-size: 15px;
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color .25s ease;
 }
 
 .orders-back:hover {
-  color: #3759c0;
+  color: #2e4da8;
 }
 
 /* ==================== 2. СПИСОК И КАРТОЧКА ЗАКАЗА ==================== */
@@ -320,11 +319,11 @@
   }
 
   .orders-back {
-    color: #aaa;
+    color: #7d9bff;
   }
 
   .orders-back:hover {
-    color: #3ae4ab;
+    color: #a4b8ff;
   }
 
   .order-card {
