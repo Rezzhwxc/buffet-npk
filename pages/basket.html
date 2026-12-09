@@ -44,9 +44,19 @@
             <label for="delivery-location-input" class="delivery-label">Куда привезти заказ?</label>
 
             <div class="custom-select-wrapper">
-              <input type="text" id="delivery-location-input" class="delivery-select" placeholder="Кабинет" autocomplete="off">
+              <input
+                type="text"
+                id="delivery-location-input"
+                class="delivery-select"
+                placeholder="Кабинет"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="delivery-options-list"
+              >
               <input type="hidden" name="delivery-location" id="delivery-location">
-              <ul class="custom-options-list" id="delivery-options-list"></ul>
+              <ul class="custom-options-list" id="delivery-options-list" role="listbox" aria-label="Кабинеты"></ul>
             </div>
 
             <button type="submit" class="checkout-button"><span>Заказать</span></button>

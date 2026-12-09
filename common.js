@@ -1,38 +1,21 @@
 /**
  * Общие функции для всех страниц.
- * API, сессия сотрудника, нормализация текста, цены и ripple-эффект.
+ * Порядок разделов:
+ * 1. Настройки
+ * 2. Сессия сотрудника
+ * 3. Текст и цены
+ * 4. Запросы к API
+ * 5. Ripple-эффект
  */
 
 /* ==================== НАСТРОЙКИ ==================== */
 
 const API_BASE = "/api";
-const SESSION_KEY = "employeeId";
 
 /* ==================== СЕССИЯ СОТРУДНИКА ==================== */
 
-function getEmployeeId() {
-    try {
-        return sessionStorage.getItem(SESSION_KEY)?.trim() || "";
-    } catch {
-        return "";
-    }
-}
-
-function saveEmployeeId(id) {
-    try {
-        sessionStorage.setItem(SESSION_KEY, id);
-    } catch (error) {
-        console.error(error);
-    }
-}
-
-function clearEmployeeId() {
-    try {
-        sessionStorage.removeItem(SESSION_KEY);
-    } catch (error) {
-        console.error(error);
-    }
-}
+// Данные сотрудника в браузере не хранятся: авторизация подтверждается
+// только серверной HttpOnly-сессией, а интерфейс узнаёт о входе через /api/auth/me.
 
 /* ==================== ТЕКСТ И ЦЕНЫ ==================== */
 
@@ -55,6 +38,42 @@ function formatPrice(value) {
     return priceFormatter.format(Number.isFinite(num) ? num : 0);
 }
 
+/* ==================== ЗАПРОСЫ К API ==================== */
+
+/**
+ * POST JSON на наш API.
+ * Возвращает исходный response и разобранное тело ({} для пустого ответа).
+ */
+async function postJson(url, payload) {
+    const response = await fetch(url, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+        },
+        credentials: "same-origin",
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+}
+
+/**
+ * GET JSON с нашего API.
+ * Возвращает response и разобранное тело (null, если ответ не JSON).
+ */
+async function getJson(url) {
+    const response = await fetch(url, {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        credentials: "same-origin"
+    });
+
+    const data = response.ok ? await response.json().catch(() => null) : null;
+    return { response, data };
+}
+
 /* ==================== RIPPLE-ЭФФЕКТ ==================== */
 
 const RIPPLE_SELECTOR = [
@@ -62,6 +81,8 @@ const RIPPLE_SELECTOR = [
     ".card-btn",
     ".checkout-button",
     ".receipt-done-button",
+    ".repeat-order",
+    ".orders-state-action",
     ".auth-modal button[type='submit']",
     ".auth-modal button.custom-captcha-refresh",
     ".menu-user-top .login-button",

@@ -1,6 +1,22 @@
+/**
+ * Корзина: товары, оформление заказа, выбор кабинета и чек.
+ * Порядок разделов:
+ * 1. Настройки и элементы
+ * 2. Утилиты
+ * 3. Модальное подтверждение
+ * 4. Отрисовка корзины
+ * 5. Оформление заказа
+ * 6. Чек
+ * 7. Выбор кабинета
+ * 8. Запуск
+ */
+
+/* ==================== 1. НАСТРОЙКИ И ЭЛЕМЕНТЫ ==================== */
+
 const ENDPOINTS = {
     createOrder: `${API_BASE}/orders`,
-    locations: `${API_BASE}/locations`
+    locations: `${API_BASE}/locations`,
+    menu: `${API_BASE}/menu`
 };
 
 const itemsList = document.querySelector(".cart-items-list");
@@ -23,11 +39,23 @@ const confirmCancelBtn = document.getElementById("confirmCancel");
 let confirmResolve = null;
 let lastFocused = null;
 
-function escapeHtml(value) {
-    const div = document.createElement("div");
-    div.textContent = String(value ?? "");
-    return div.innerHTML;
+/* ==================== 2. УТИЛИТЫ ==================== */
+
+function sanitizeSingleLine(value) {
+    return String(value ?? "")
+        .replace(/[\x00-\x1F\x7F]+/g, " ")
+        .trim();
 }
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+}
+
+/* ==================== 3. МОДАЛЬНОЕ ПОДТВЕРЖДЕНИЕ ==================== */
 
 function lockScroll() {
     document.body.style.overflow = "hidden";
@@ -134,11 +162,7 @@ document.addEventListener("keydown", event => {
     }
 });
 
-function closeReceipt() {
-    if (!receiptOverlay || receiptOverlay.hidden) return;
-    receiptOverlay.hidden = true;
-    unlockScroll();
-}
+/* ==================== 4. ОТРИСОВКА КОРЗИНЫ ==================== */
 
 function createItem(item) {
     const article = document.createElement("article");
@@ -147,15 +171,23 @@ function createItem(item) {
     article.dataset.code = item.code;
 
     const name = escapeHtml(item.name);
+    const image = escapeHtml(item.image || "/img/image.png");
+    const category = String(item.category ?? "").trim();
+    const isDrinks = normalizeText(category).includes("напит");
+
+    const categoryMarkup = category
+        ? `<span class="basket-item-category${isDrinks ? " basket-item-category--drinks" : ""}">${escapeHtml(category)}</span>`
+        : "";
 
     article.innerHTML = `
         <img
-            src="/img/image.png"
+            src="${image}"
             alt="${name}"
             class="basket-item-image"
         >
 
         <div class="basket-item-info">
+            ${categoryMarkup}
             <h3 class="basket-item-title">${name}</h3>
             <p class="basket-item-unit-label">Цена за шт.</p>
         </div>
@@ -189,13 +221,17 @@ function createItem(item) {
                 class="remove-item"
                 aria-label="Удалить ${name} из корзины"
             >
-                <img
-                    width="20"
-                    height="20"
+                <svg
                     class="remove-item-icon"
-                    src="/img/binn.png"
-                    alt=""
+                    width="18"
+                    height="18"
+                    viewBox="0 0 18 18"
+                    fill="none"
+                    aria-hidden="true"
                 >
+                    <circle cx="9" cy="9" r="7.4" stroke="currentColor" stroke-width="1.2"/>
+                    <path d="M6.6 6.6L11.4 11.4M11.4 6.6L6.6 11.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                </svg>
             </button>
 
             <p class="basket-item-total">
@@ -207,6 +243,11 @@ function createItem(item) {
             </p>
         </div>
     `;
+
+    const imageEl = article.querySelector(".basket-item-image");
+    imageEl?.addEventListener("error", () => {
+        imageEl.src = "/img/image.png";
+    }, { once: true });
 
     return article;
 }
@@ -286,6 +327,14 @@ clearBtn?.addEventListener("click", async () => {
     }
 });
 
+/* ==================== 6. ЧЕК ==================== */
+
+function closeReceipt() {
+    if (!receiptOverlay || receiptOverlay.hidden) return;
+    receiptOverlay.hidden = true;
+    unlockScroll();
+}
+
 function showReceipt(order, orderNumber = "") {
     if (!receipt || !receiptOverlay) return;
 
@@ -327,25 +376,15 @@ function showReceipt(order, orderNumber = "") {
     receipt.querySelector(".receipt-done-button")?.focus();
 }
 
+/* ==================== 5. ОФОРМЛЕНИЕ ЗАКАЗА ==================== */
+
 checkoutForm?.addEventListener("submit", async event => {
     event.preventDefault();
 
     const cart = getCart();
     if (cart.length === 0) return;
 
-    const employeeId = getEmployeeId();
-
-    if (!employeeId) {
-        await showConfirm({
-            title: "Нужен вход",
-            text: "Сначала войдите по ID на странице меню.",
-            confirmText: "Понятно",
-            cancelText: null
-        });
-        return;
-    }
-
-    const location = locationSelect?.value?.trim();
+    const location = sanitizeSingleLine(locationSelect?.value);
     if (!location) {
         document.getElementById("delivery-location-input")?.focus();
         return;
@@ -354,10 +393,9 @@ checkoutForm?.addEventListener("submit", async event => {
     const { count, total } = getTotals(cart);
 
     const payload = {
-        employeeId,
         location,
         items: cart.map(item => ({
-            code: item.code,
+            code: sanitizeSingleLine(item.code),
             qty: item.qty
         }))
     };
@@ -368,19 +406,20 @@ checkoutForm?.addEventListener("submit", async event => {
     if (labelEl) labelEl.textContent = "Отправка...";
 
     try {
-        const response = await fetch(ENDPOINTS.createOrder, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            },
-            body: JSON.stringify(payload)
-        });
+        const { response, data: result } = await postJson(ENDPOINTS.createOrder, payload);
 
-        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            await showConfirm({
+                title: "Нужен вход",
+                text: "Сессия входа истекла. Войдите по ID на странице меню.",
+                confirmText: "Понятно",
+                cancelText: null
+            });
+            return;
+        }
 
         if (!response.ok || result.success === false) {
-            throw new Error(result.message || "Ошибка при создании заказа в 1С");
+            throw new Error(result.error || result.message || "Ошибка при создании заказа в 1С");
         }
 
         const orderForReceipt = {
@@ -414,6 +453,8 @@ receiptOverlay?.addEventListener("click", event => {
     }
 });
 
+/* ==================== 7. ВЫБОР КАБИНЕТА ==================== */
+
 function normalizeCabinetQuery(value) {
     return normalizeText(value)
         .replaceAll(".", "")
@@ -427,19 +468,55 @@ function getCabinetLabel(cabinet) {
     return name || code;
 }
 
-async function fetchCabinetsFromApi() {
-    const response = await fetch(ENDPOINTS.locations, {
-        method: "GET",
-        headers: {
-            "Accept": "application/json"
+// Дополняет старые позиции корзины категорией и картинкой из меню.
+async function enrichCartItems() {
+    const cart = getCart();
+    if (!cart.some(item => !item.category || !item.image)) return;
+
+    try {
+        const { response, data: products } = await getJson(ENDPOINTS.menu);
+
+        if (!response.ok) return;
+
+        if (!Array.isArray(products)) return;
+
+        const byCode = new Map(
+            products.map(product => [String(product.code ?? ""), product])
+        );
+
+        let changed = false;
+
+        cart.forEach(item => {
+            const product = byCode.get(String(item.code));
+            if (!product) return;
+
+            if (!item.category && product.category) {
+                item.category = String(product.category).trim();
+                changed = true;
+            }
+
+            if (!item.image && product.image) {
+                item.image = String(product.image).trim();
+                changed = true;
+            }
+        });
+
+        if (changed) {
+            saveCart(cart);
+            render();
         }
-    });
+    } catch (error) {
+        console.warn("Не удалось дополнить данные корзины:", error);
+    }
+}
+
+async function fetchCabinetsFromApi() {
+    const { response, data } = await getJson(ENDPOINTS.locations);
 
     if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
     }
 
-    const data = await response.json();
     if (!Array.isArray(data)) {
         throw new Error("Некорректный формат списка кабинетов");
     }
@@ -447,12 +524,12 @@ async function fetchCabinetsFromApi() {
     return data
         .map(item => {
             if (typeof item === "string") {
-                const val = item.trim();
+                const val = sanitizeSingleLine(item);
                 return val ? { code: val, name: val, territory: "" } : null;
             }
-            const code = String(item?.code ?? item?.Код ?? "").trim();
-            const name = String(item?.name ?? item?.Наименование ?? code).trim();
-            const territory = String(item?.territory ?? item?.Территория ?? "").trim();
+            const code = sanitizeSingleLine(item?.code ?? item?.Код);
+            const name = sanitizeSingleLine(item?.name ?? item?.Наименование ?? code);
+            const territory = sanitizeSingleLine(item?.territory ?? item?.Территория);
             if (!code && !name) return null;
             return {
                 code: code || name,
@@ -473,10 +550,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     let cabinets = [];
     let isLoadingCabinets = true;
 
+    // Если фильтр оставил мало кабинетов — список сужается под них.
+    const COMPACT_RESULTS_LIMIT = 8;
+
+    function setOptionsOpen(isOpen) {
+        optionsList.classList.toggle("active", isOpen);
+        visibleInput.setAttribute("aria-expanded", String(isOpen));
+    }
+
     function renderCabinetTiles(filterText = "") {
         optionsList.innerHTML = "";
 
         if (isLoadingCabinets && cabinets.length === 0) {
+            optionsList.classList.add("is-compact");
             const li = document.createElement("li");
             li.className = "cabinet-empty";
             li.textContent = "Загрузка кабинетов...";
@@ -498,6 +584,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 });
             });
 
+        optionsList.classList.toggle("is-compact", filtered.length <= COMPACT_RESULTS_LIMIT);
+
         if (filtered.length === 0) {
             const li = document.createElement("li");
             li.className = "cabinet-empty";
@@ -510,6 +598,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const li = document.createElement("li");
             li.className = "cabinet-tile";
             li.tabIndex = 0;
+            li.setAttribute("role", "option");
 
             const label = getCabinetLabel(cab);
             li.textContent = label;
@@ -517,14 +606,18 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ? `${label} (${cab.code}) — ${cab.territory}`
                 : (cab.name && cab.name !== cab.code ? `${cab.name} (${cab.code})` : label);
 
-            if (hiddenInput.value && hiddenInput.value === cab.code) {
+            const isSelected = Boolean(hiddenInput.value) && hiddenInput.value === cab.code;
+            li.setAttribute("aria-selected", String(isSelected));
+
+            if (isSelected) {
                 li.classList.add("is-selected");
             }
 
             const selectCabinet = () => {
-                visibleInput.value = label;
-                hiddenInput.value = cab.code;
-                optionsList.classList.remove("active");
+                visibleInput.value = sanitizeSingleLine(label);
+                hiddenInput.value = sanitizeSingleLine(cab.code);
+                visibleInput.focus({ preventScroll: true });
+                setOptionsOpen(false);
             };
 
             li.addEventListener("click", selectCabinet);
@@ -541,7 +634,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     visibleInput.addEventListener("focus", () => {
         renderCabinetTiles(visibleInput.value);
-        optionsList.classList.add("active");
+        setOptionsOpen(true);
     });
 
     visibleInput.addEventListener("input", e => {
@@ -550,14 +643,56 @@ document.addEventListener("DOMContentLoaded", async () => {
             c => normalizeCabinetQuery(c.code) === normalizeCabinetQuery(text)
                 || normalizeCabinetQuery(c.name) === normalizeCabinetQuery(text)
         );
-        hiddenInput.value = exactMatch ? exactMatch.code : text.trim();
+        hiddenInput.value = sanitizeSingleLine(exactMatch ? exactMatch.code : text);
         renderCabinetTiles(text);
-        optionsList.classList.add("active");
+        setOptionsOpen(true);
+    });
+
+    visibleInput.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            setOptionsOpen(false);
+            return;
+        }
+
+        if (event.key === "ArrowDown") {
+            const firstTile = optionsList.querySelector(".cabinet-tile");
+            if (firstTile) {
+                event.preventDefault();
+                firstTile.focus();
+            }
+        }
+    });
+
+    optionsList.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            setOptionsOpen(false);
+            visibleInput.focus({ preventScroll: true });
+            return;
+        }
+
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+
+        const tiles = [...optionsList.querySelectorAll(".cabinet-tile")];
+        if (!tiles.length) return;
+
+        const currentIndex = tiles.indexOf(document.activeElement);
+        const nextIndex = event.key === "ArrowDown"
+            ? Math.min(currentIndex + 1, tiles.length - 1)
+            : Math.max(currentIndex - 1, 0);
+
+        event.preventDefault();
+
+        if (nextIndex === 0 && event.key === "ArrowUp" && currentIndex <= 0) {
+            visibleInput.focus({ preventScroll: true });
+            return;
+        }
+
+        tiles[nextIndex].focus();
     });
 
     document.addEventListener("click", e => {
         if (!e.target.closest(".custom-select-wrapper")) {
-            optionsList.classList.remove("active");
+            setOptionsOpen(false);
         }
     });
 
@@ -578,4 +713,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 });
 
+/* ==================== 8. ЗАПУСК ==================== */
+
 render();
+enrichCartItems();

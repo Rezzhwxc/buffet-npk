@@ -1,3 +1,15 @@
+/**
+ * Сервер: прокси к 1С, авторизация по коду и сессии в HttpOnly cookie.
+ * Порядок разделов:
+ * 1. Конфигурация
+ * 2. Запросы к 1С
+ * 3. Сессии
+ * 4. Капча
+ * 5. Эндпоинты авторизации
+ * 6. Прокси-роуты к 1С
+ * 7. Запуск
+ */
+
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
 
@@ -8,11 +20,30 @@ import { createCanvas } from "canvas";
 const app = express();
 app.use(express.json());
 
-// ==================== КОНФИГУРАЦИЯ ====================
+app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+
+    if (req.path.startsWith("/api/auth")) {
+        res.setHeader("Cache-Control", "no-store");
+    }
+
+    next();
+});
+
+app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+        return res.status(400).json({ error: "Некорректный формат данных в запросе" });
+    }
+    next(err);
+});
+
+// ==================== 1. КОНФИГУРАЦИЯ ====================
 const PORT = process.env.PORT || 3000;
 const ONEC_BASE_URL = (process.env.ONEC_BASE_URL || "http://100.125.44.46/InfoBase/hs/api").replace(/\/+$/, "");
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const COOKIE_SECURE = process.env.COOKIE_SECURE === "true" ? "; Secure" : "";
 
 const CAPTCHA_TTL_MS = 2 * 60 * 1000;
 const CHARS = "абвгдежзиклмнопрстуфхцчшщэюя";
@@ -20,6 +51,7 @@ const ID_RE = /^\d+$/;
 
 const captchaStore = new Map();
 const rateLimitStore = new Map();
+const verifyLimitStore = new Map();
 
 setInterval(() => {
     const now = Date.now();
@@ -29,11 +61,34 @@ setInterval(() => {
     for (const [key, item] of rateLimitStore.entries()) {
         if (item.resetAt <= now) rateLimitStore.delete(key);
     }
-}, 30 * 1000);
+    for (const [key, item] of verifyLimitStore.entries()) {
+        if (item.resetAt <= now) verifyLimitStore.delete(key);
+    }
+}, 30 * 1000).unref?.();
 
-// ==================== ЗАПРОСЫ К 1С ====================
+function sanitizeControlChars(value) {
+    return String(value ?? "")
+        .replace(/[\x00-\x1F\x7F]+/g, " ")
+        .trim();
+}
 
-async function call1C(path, method = "GET", body = null) {
+/** Возвращает нормализованный ID сотрудника или "" для некорректного. */
+function parseEmployeeId(value) {
+    const employeeId = sanitizeControlChars(value);
+    return ID_RE.test(employeeId) && Number(employeeId) > 0 ? employeeId : "";
+}
+
+// ==================== 2. ЗАПРОСЫ К 1С ====================
+
+class OneCError extends Error {
+    constructor(message, status = 502) {
+        super(message);
+        this.name = "OneCError";
+        this.status = status;
+    }
+}
+
+async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
     const headers = {
         "Accept": "application/json",
         "Content-Type": "application/json"
@@ -50,22 +105,49 @@ async function call1C(path, method = "GET", body = null) {
         headers["X-Api-Secret"] = process.env.API_SECRET;
     }
 
-    const options = { method, headers };
+    const options = {
+        method,
+        headers,
+        signal: AbortSignal.timeout(timeoutMs)
+    };
     if (body) {
         options.body = JSON.stringify(body);
     }
 
-    const response = await fetch(`${ONEC_BASE_URL}${path}`, options);
+    let response;
+
+    try {
+        response = await fetch(`${ONEC_BASE_URL}${path}`, options);
+    } catch (error) {
+        throw new OneCError("1С недоступна. Проверьте подключение к серверу", 502);
+    }
+
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(data.error || data.message || `Ошибка 1С: HTTP ${response.status}`);
+        throw new OneCError(
+            data.message || data.error || `Ошибка 1С: HTTP ${response.status}`,
+            response.status
+        );
+    }
+
+    // 1С может вернуть 200 с признаком неуспеха — трактуем это как ошибку.
+    if (data && data.success === false) {
+        throw new OneCError(data.message || "Операция отклонена сервисом 1С", 400);
     }
 
     return data;
 }
 
-// ==================== СЕССИИ (HTTP-ONLY COOKIE) ====================
+function sendOneCError(res, error, fallbackMessage) {
+    const status = [400, 429, 500].includes(error?.status) ? error.status : 502;
+
+    res.status(status).json({
+        error: error?.message || fallbackMessage
+    });
+}
+
+// ==================== 3. СЕССИИ (HTTP-ONLY COOKIE) ====================
 
 function signSession(employeeId) {
     const payload = JSON.stringify({
@@ -94,7 +176,7 @@ function verifySession(cookieHeader) {
     try {
         const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
         if (!data.employeeId || data.exp <= Date.now()) return null;
-        return data.employeeId;
+        return { employeeId: data.employeeId, legacyName: Boolean(data.name) };
     } catch {
         return null;
     }
@@ -103,26 +185,26 @@ function verifySession(cookieHeader) {
 function setSessionCookie(res, employeeId) {
     const token = signSession(employeeId);
     res.setHeader("Set-Cookie", [
-        `npk_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`
+        `npk_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${COOKIE_SECURE}`
     ]);
 }
 
 function clearSessionCookie(res) {
     res.setHeader("Set-Cookie", [
-        "npk_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+        `npk_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${COOKIE_SECURE}`
     ]);
 }
 
 function requireAuth(req, res, next) {
-    const employeeId = verifySession(req.headers.cookie);
-    if (!employeeId) {
+    const session = verifySession(req.headers.cookie);
+    if (!session) {
         return res.status(401).json({ error: "Требуется авторизация" });
     }
-    req.employeeId = employeeId;
+    req.employeeId = session.employeeId;
     next();
 }
 
-// ==================== ВОЛНОВАЯ КИРИЛЛИЧЕСКАЯ КАПТЧА ====================
+// ==================== 4. КАПЧА ====================
 
 function generateCode(length = 5) {
     let result = "";
@@ -132,7 +214,7 @@ function generateCode(length = 5) {
     return result;
 }
 
-const normalizeCaptcha = (str) =>
+const normalizeCaptcha = str =>
     String(str || "")
         .trim()
         .toLowerCase()
@@ -216,12 +298,16 @@ function renderCaptchaImage(code) {
     return outCanvas.toDataURL("image/png");
 }
 
-// ==================== ЭНДПОИНТЫ АВТОРИЗАЦИИ ====================
-
 app.get("/api/captcha/new", (req, res) => {
     const captchaId = crypto.randomUUID();
     const code = generateCode();
     const image = renderCaptchaImage(code);
+
+    // Ограничиваем размер хранилища, чтобы его нельзя было забить запросами.
+    if (captchaStore.size >= 5000) {
+        const oldestId = captchaStore.keys().next().value;
+        captchaStore.delete(oldestId);
+    }
 
     captchaStore.set(captchaId, {
         code,
@@ -231,72 +317,124 @@ app.get("/api/captcha/new", (req, res) => {
     res.json({ captchaId, image });
 });
 
-app.post("/api/auth/request-code", async (req, res) => {
-    const employeeId = String(req.body?.employeeId || "").trim();
-    const captchaId = String(req.body?.captchaId || "").trim();
-    const captchaCode = String(req.body?.captchaCode || "").trim();
+// ==================== 5. ЭНДПОИНТЫ АВТОРИЗАЦИИ ====================
 
-    if (!ID_RE.test(employeeId)) {
-        return res.status(400).json({ error: "ID должен состоять только из цифр", field: "authInput" });
+app.post("/api/auth/request-code", async (req, res) => {
+    const employeeId = parseEmployeeId(req.body?.employeeId);
+    const captchaId = sanitizeControlChars(req.body?.captchaId);
+    const captchaCode = sanitizeControlChars(req.body?.captchaCode);
+
+    if (!employeeId) {
+        return res.status(400).json({
+            error: "ID должен состоять только из цифр",
+            field: "authInput"
+        });
     }
 
     const stored = captchaStore.get(captchaId);
     captchaStore.delete(captchaId);
 
     if (!stored || stored.expiresAt <= Date.now()) {
-        return res.status(400).json({ error: "Каптча устарела, обновите её", field: "captchaInput" });
+        return res.status(400).json({
+            error: "Капча устарела, обновите её",
+            field: "captchaInput"
+        });
     }
 
     if (normalizeCaptcha(captchaCode) !== normalizeCaptcha(stored.code)) {
-        return res.status(400).json({ error: "Неверный код с картинки", field: "captchaInput" });
+        return res.status(400).json({
+            error: "Неверный код с картинки",
+            field: "captchaInput"
+        });
     }
 
     const now = Date.now();
     const limit = rateLimitStore.get(employeeId) || { count: 0, resetAt: now + 10 * 60 * 1000 };
+
     if (limit.count >= 5) {
-        return res.status(429).json({ error: "Слишком много попыток. Подождите 10 минут" });
+        return res.status(429).json({
+            error: "Слишком много попыток. Подождите 10 минут"
+        });
     }
+
     limit.count++;
     rateLimitStore.set(employeeId, limit);
 
-    // Пока API 1С для отправки кода не готово — запрос к 1С закомментирован:
-    // try {
-    //     const result1C = await call1C("/auth/request-code", "POST", { employeeId });
-    //     res.json({ ok: true, maskedEmail: result1C.maskedEmail || "" });
-    // } catch (error) {
-    //     res.status(400).json({ error: error.message || "Сотрудник не найден", field: "authInput" });
-    // }
+    try {
+        const data = await call1C("/auth/code", "POST", {
+            employeeId: Number(employeeId)
+        }, 30000);
 
-    res.json({ ok: true, maskedEmail: "" });
+        res.json({
+            ok: true,
+            expiresIn: Number(data.expiresIn) || 300
+        });
+    } catch (error) {
+        console.error("1С /auth/code:", error.message);
+        sendOneCError(res, error, "Не удалось отправить код на почту");
+    }
 });
 
 app.post("/api/auth/verify-code", async (req, res) => {
-    const employeeId = String(req.body?.employeeId || "").trim();
+    const employeeId = parseEmployeeId(req.body?.employeeId);
     const code = String(req.body?.code || "").trim();
 
-    if (!ID_RE.test(employeeId) || !/^\d{6}$/.test(code)) {
-        return res.status(400).json({ error: "Некорректный формат кода" });
+    if (!employeeId) {
+        return res.status(400).json({ error: "Некорректный ID сотрудника" });
     }
 
-    // Пока API 1С для проверки кода не готово — запрос к 1С закомментирован:
-    // try {
-    //     await call1C("/auth/verify-code", "POST", { employeeId, code });
-    //     setSessionCookie(res, employeeId);
-    //     res.json({ ok: true, employeeId });
-    // } catch (error) {
-    //     res.status(400).json({ error: error.message || "Неверный код подтверждения" });
-    // }
+    if (!/^\d{8}$/.test(code)) {
+        return res.status(400).json({ error: "Код должен состоять из 8 цифр" });
+    }
 
-    setSessionCookie(res, employeeId);
-    res.json({ ok: true, employeeId });
+    const now = Date.now();
+    const attempt = verifyLimitStore.get(employeeId) || { count: 0, resetAt: now + 10 * 60 * 1000 };
+
+    if (attempt.count >= 20) {
+        return res.status(429).json({
+            error: "Слишком много попыток ввода кода. Подождите 10 минут"
+        });
+    }
+
+    attempt.count++;
+    verifyLimitStore.set(employeeId, attempt);
+
+    try {
+        const data = await call1C("/auth/verify", "POST", {
+            employeeId: Number(employeeId),
+            code
+        });
+
+        verifyLimitStore.delete(employeeId);
+
+        const verifiedId = String(data.employeeId ?? employeeId);
+
+        setSessionCookie(res, verifiedId);
+
+        res.json({
+            ok: true,
+            employeeId: verifiedId
+        });
+    } catch (error) {
+        console.error("1С /auth/verify:", error.message);
+        sendOneCError(res, error, "Не удалось подтвердить код");
+    }
 });
 
 app.get("/api/auth/me", (req, res) => {
-    const employeeId = verifySession(req.headers.cookie);
-    if (!employeeId) {
+    const session = verifySession(req.headers.cookie);
+    if (!session) {
         return res.status(401).json({ authorized: false });
     }
-    res.json({ authorized: true, employeeId });
+    // Старый cookie мог содержать ФИО — заменяем его сессией только с ID.
+    if (session.legacyName) {
+        setSessionCookie(res, session.employeeId);
+    }
+
+    res.json({
+        authorized: true,
+        employeeId: session.employeeId
+    });
 });
 
 app.post("/api/auth/logout", (req, res) => {
@@ -304,46 +442,86 @@ app.post("/api/auth/logout", (req, res) => {
     res.json({ ok: true });
 });
 
-// ==================== ПРОКСИ-РОУТЫ К 1С ====================
+// ==================== 6. ПРОКСИ-РОУТЫ К 1С ====================
 
-app.get("/api/menu", async (req, res) => {
-    try {
-        const menu = await call1C("/menu", "GET");
-        res.json(menu);
-    } catch (error) {
-        res.status(502).json({ error: "Не удалось получить меню из 1С" });
-    }
-});
+/**
+ * Регистрирует GET-роут, который проксирует запрос в 1С.
+ * @param {string} route   путь на нашем сервере
+ * @param {(req: import("express").Request) => string} buildPath  путь в 1С
+ * @param {string} fallbackMessage  текст ошибки, если 1С не ответила
+ * @param {{ auth?: boolean }} options  требовать ли авторизацию
+ */
+function proxyGet(route, buildPath, fallbackMessage, { auth = false } = {}) {
+    const handler = async (req, res) => {
+        try {
+            res.json(await call1C(buildPath(req), "GET"));
+        } catch (error) {
+            sendOneCError(res, error, fallbackMessage);
+        }
+    };
 
-app.get("/api/locations", async (req, res) => {
-    try {
-        const locations = await call1C("/locations", "GET");
-        res.json(locations);
-    } catch (error) {
-        res.status(502).json({ error: "Не удалось получить кабинеты из 1С" });
-    }
-});
+    app.get(route, ...(auth ? [requireAuth, handler] : [handler]));
+}
 
-app.get("/api/orders", requireAuth, async (req, res) => {
-    try {
-        const orders = await call1C(`/orders?employeeId=${encodeURIComponent(req.employeeId)}`, "GET");
-        res.json(orders);
-    } catch (error) {
-        res.status(502).json({ error: "Ошибка загрузки заказов" });
-    }
-});
+proxyGet("/api/menu", () => "/menu", "Не удалось получить меню из 1С");
+
+proxyGet("/api/locations", () => "/locations", "Не удалось получить кабинеты из 1С");
+
+proxyGet(
+    "/api/orders/history",
+    req => {
+        const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
+        return `/orders/history?employeeId=${encodeURIComponent(req.employeeId)}&limit=${limit}`;
+    },
+    "Ошибка загрузки истории заказов",
+    { auth: true }
+);
+
+proxyGet(
+    "/api/orders",
+    req => `/orders?employeeId=${encodeURIComponent(req.employeeId)}`,
+    "Ошибка загрузки заказов",
+    { auth: true }
+);
 
 app.post("/api/orders", requireAuth, async (req, res) => {
+    const location = sanitizeControlChars(req.body?.location);
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+
+    if (!items.length) {
+        return res.status(400).json({ error: "Корзина пуста" });
+    }
+
+    if (items.length > 100) {
+        return res.status(400).json({ error: "Слишком много позиций в заказе" });
+    }
+
+    if (!location) {
+        return res.status(400).json({ error: "Не выбран кабинет доставки" });
+    }
+
+    const normalizedItems = items.map(item => ({
+        code: sanitizeControlChars(item?.code),
+        qty: Math.trunc(Number(item?.qty)) || 1
+    }));
+
+    if (normalizedItems.some(item => !item.code || item.qty < 1 || item.qty > 99)) {
+        return res.status(400).json({ error: "Некорректный состав заказа" });
+    }
+
     try {
         const order = await call1C("/orders", "POST", {
-            employeeId: req.employeeId,
-            items: req.body.items
+            employeeId: sanitizeControlChars(req.employeeId),
+            location,
+            items: normalizedItems
         });
         res.json(order);
     } catch (error) {
         res.status(400).json({ error: error.message || "Не удалось оформить заказ" });
     }
 });
+
+// ==================== 7. ЗАПУСК ====================
 
 app.listen(PORT, () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);

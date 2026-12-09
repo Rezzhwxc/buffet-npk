@@ -1,3 +1,17 @@
+/**
+ * Главная страница: авторизация по ID и коду, меню, категории, карточки товаров.
+ * Порядок разделов:
+ * 1. Настройки и состояние
+ * 2. Сессия и интерфейс пользователя
+ * 3. Окна авторизации
+ * 4. Шаг 1: отправка ID
+ * 5. Шаг 2: код из письма
+ * 6. Проверка серверной сессии
+ * 7. Меню: категории и загрузка
+ * 8. Карточки товаров
+ * 9. Инициализация
+ */
+
 (() => {
     const ENDPOINTS = {
         newCaptcha: `${API_BASE}/captcha/new`,
@@ -8,10 +22,10 @@
         menu: `${API_BASE}/menu`
     };
 
-    const CODE_LENGTH = 6;
+    const CODE_LENGTH = 8;
     const RESEND_SECONDS = 60;
     const ID_RE = /^\d+$/;
-
+    
     let allProducts = [];
     let activeCategory = "Все";
     let currentCaptchaId = "";
@@ -23,10 +37,16 @@
     let captchaLoading = false;
     let captchaRevealPending = false;
     let captchaRevealTimerId = null;
+    let authCooldownUntil = 0;
+    let authCooldownTimerId = null;
+
+    /* ==================== 2. СЕССИЯ И ИНТЕРФЕЙС ПОЛЬЗОВАТЕЛЯ ==================== */
 
     function showEmployeeId(id) {
+        const label = `ID: ${id}`;
+
         document.querySelectorAll(".menu-user-id").forEach(el => {
-            el.textContent = `ID: ${id}`;
+            el.textContent = label;
         });
 
         updateAuthInterface(true);
@@ -59,18 +79,19 @@
             credentials: "same-origin"
         }).catch(() => {});
 
-        clearEmployeeId();
+        pendingId = "";
+
         updateAuthInterface(false);
         openAuthModal();
     }
 
-    /* ========================================
-       ОКНА АВТОРИЗАЦИИ
-    ======================================== */
+    /* ==================== 3. ОКНА АВТОРИЗАЦИИ ==================== */
 
     function openAuthModal() {
         const authOverlay = document.getElementById("authOverlay");
         const codeOverlay = document.getElementById("codeOverlay");
+        const authInput = document.getElementById("authInput");
+        const hint = document.getElementById("authHint");
 
         ["authInput", "captchaInput"].forEach(id => {
             const el = document.getElementById(id);
@@ -81,12 +102,20 @@
         clearAuthError();
         stopResendTimer();
 
+        if (Date.now() < authCooldownUntil) {
+            startAuthCooldown(
+                Math.ceil((authCooldownUntil - Date.now()) / 1000)
+            );
+        } else if (hint) {
+            hint.textContent = "Введите ID, чтобы продолжить";
+        }
+
         if (codeOverlay) codeOverlay.classList.add("hidden");
         if (authOverlay) authOverlay.classList.remove("hidden");
 
-        updateAuthBtn();
         hideCaptcha();
-        document.getElementById("authInput")?.focus();
+        updateAuthBtn();
+        authInput?.focus();
     }
 
     function closeModal() {
@@ -99,6 +128,39 @@
         captchaRevealPending = false;
         clearCaptchaRevealTimer();
         stopResendTimer();
+        stopAuthCooldown();
+        pendingId = "";
+    }
+
+    function stopAuthCooldown() {
+        clearInterval(authCooldownTimerId);
+        authCooldownTimerId = null;
+    }
+
+    function startAuthCooldown(seconds = RESEND_SECONDS) {
+        authCooldownUntil = Date.now() + seconds * 1000;
+        stopAuthCooldown();
+
+        const tick = () => {
+            const left = Math.max(0, Math.ceil((authCooldownUntil - Date.now()) / 1000));
+            const hint = document.getElementById("authHint");
+            const authBtn = document.getElementById("authBtn");
+
+            if (left > 0) {
+                if (hint) hint.textContent = `Повторите запрос через ${left} с`;
+                if (authBtn) authBtn.disabled = true;
+                return;
+            }
+
+            authCooldownUntil = 0;
+            stopAuthCooldown();
+
+            if (hint) hint.textContent = "Введите ID, чтобы продолжить";
+            updateAuthBtn();
+        };
+
+        tick();
+        authCooldownTimerId = setInterval(tick, 1000);
     }
 
     function isCaptchaVisible() {
@@ -112,11 +174,12 @@
 
         const id = document.getElementById("authInput")?.value.trim() ?? "";
         const captcha = document.getElementById("captchaInput")?.value.trim() ?? "";
+        const cooldown = Date.now() < authCooldownUntil;
 
         const captchaReady = !isCaptchaVisible()
             || (currentCaptchaId && captcha.length > 0);
 
-        authBtn.disabled = !(ID_RE.test(id) && captchaReady);
+        authBtn.disabled = cooldown || !(ID_RE.test(id) && Number(id) > 0) || !captchaReady;
     }
 
     function showAuthError(message, focusTarget = "authInput") {
@@ -240,18 +303,13 @@
         captchaLoading = true;
 
         try {
-            const res = await fetch(ENDPOINTS.newCaptcha, {
-                method: "GET",
-                headers: { "Accept": "application/json" }
-            });
+            const { response, data } = await getJson(ENDPOINTS.newCaptcha);
 
-            if (!res.ok) {
-                throw new Error(`HTTP ${res.status}`);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
             }
 
-            const data = await res.json();
-
-            if (!data.captchaId || !data.image) {
+            if (!data?.captchaId || !data?.image) {
                 throw new Error("Некорректный ответ капчи");
             }
 
@@ -270,7 +328,8 @@
         }
     }
 
-    /* ---------- Шаг 1: отправка ID + каптчи на Node.js ---------- */
+    /* ==================== 4. ШАГ 1: ОТПРАВКА ID ==================== */
+
     async function requestCode() {
         const authBtn = document.getElementById("authBtn");
         const employeeId = document.getElementById("authInput")?.value.trim();
@@ -278,7 +337,7 @@
 
         if (authBtn?.disabled || captchaRevealPending) return;
 
-        if (!employeeId || !ID_RE.test(employeeId)) {
+        if (!employeeId || !ID_RE.test(employeeId) || Number(employeeId) <= 0) {
             showAuthError("ID состоит только из цифр", "authInput");
             return;
         }
@@ -315,32 +374,35 @@
         clearAuthError();
 
         try {
-            const res = await fetch(ENDPOINTS.requestCode, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "same-origin",
-                body: JSON.stringify({
-                    employeeId,
-                    captchaId: currentCaptchaId,
-                    captchaCode
-                })
+            const { response, data } = await postJson(ENDPOINTS.requestCode, {
+                employeeId,
+                captchaId: currentCaptchaId,
+                captchaCode
             });
 
-            const data = await res.json().catch(() => ({}));
+            if (!response.ok) {
+                // Код уже отправлен — даём ввести его, не запрашивая новый.
+                if (/код уже отправлен/i.test(data.error || "")) {
+                    pendingId = employeeId;
+                    openCodeModal(RESEND_SECONDS);
+                    return;
+                }
 
-            if (!res.ok) {
+                if (response.status === 429) {
+                    showAuthError(data.error || "Слишком много попыток. Подождите", "authInput");
+                    startAuthCooldown(RESEND_SECONDS);
+                    return;
+                }
+
                 await loadCaptcha();
                 showAuthError(data.error || "Ошибка проверки", data.field || "captchaInput");
                 return;
             }
 
+            // Код успешно отправлен
             pendingId = employeeId;
-            openCodeModal();
 
-            const shown = document.getElementById("codeEmailShown");
-            if (shown && data.maskedEmail) {
-                shown.textContent = data.maskedEmail;
-            }
+            openCodeModal(RESEND_SECONDS);
         } catch (error) {
             console.error("Ошибка запроса кода:", error);
             showAuthError("Нет связи с сервером", "authInput");
@@ -349,7 +411,8 @@
         }
     }
 
-    /* ---------- Шаг 2: код из письма ---------- */
+    /* ==================== 5. ШАГ 2: КОД ИЗ ПИСЬМА ==================== */
+
     function getCodeCells() {
         return [...document.querySelectorAll("#codeBoxes input")];
     }
@@ -380,12 +443,9 @@
         });
     }
 
-    function openCodeModal() {
+    function openCodeModal(resendSeconds = RESEND_SECONDS) {
         const authOverlay = document.getElementById("authOverlay");
         const codeOverlay = document.getElementById("codeOverlay");
-        const shown = document.getElementById("codeEmailShown");
-
-        if (shown) shown.textContent = "";
 
         getCodeCells().forEach(c => { c.value = ""; });
         clearCodeError();
@@ -395,7 +455,7 @@
         if (codeOverlay) codeOverlay.classList.remove("hidden");
 
         getCodeCells()[0]?.focus();
-        startResendTimer();
+        startResendTimer(resendSeconds);
     }
 
     function stopResendTimer() {
@@ -433,16 +493,28 @@
         if (btn?.disabled) return;
 
         const savedPendingId = pendingId;
-        openAuthModal();
+
+        if (!savedPendingId) {
+            openAuthModal();
+            return;
+        }
+
+        pendingId = savedPendingId;
+
+        document.getElementById("codeOverlay")?.classList.add("hidden");
+        document.getElementById("authOverlay")?.classList.remove("hidden");
 
         const authInput = document.getElementById("authInput");
-        if (authInput && savedPendingId) {
+
+        if (authInput) {
             authInput.value = savedPendingId;
-            showCaptcha();
-            updateAuthBtn();
-            document.getElementById("captchaInput")?.focus();
         }
-    }
+
+        clearAuthError();
+        hideCaptcha();
+        showCaptcha();
+        updateAuthBtn();
+    }   
 
     async function verifyCode() {
         const codeBtn = document.getElementById("codeBtn");
@@ -454,27 +526,22 @@
         clearCodeError();
 
         try {
-            const res = await fetch(ENDPOINTS.verifyCode, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "same-origin",
-                body: JSON.stringify({
-                    employeeId: pendingId,
-                    code
-                })
+            const { response, data } = await postJson(ENDPOINTS.verifyCode, {
+                employeeId: pendingId,
+                code
             });
 
-            const data = await res.json().catch(() => ({}));
-
-            if (!res.ok) {
+            if (!response.ok) {
                 showCodeError(data.error || "Неверный код");
                 updateCodeBtn();
                 return;
             }
 
-            showEmployeeId(data.employeeId);
-            saveEmployeeId(data.employeeId);
-            closeModal();
+                showEmployeeId(data.employeeId);
+
+                pendingId = "";
+
+                closeModal();
         } catch (error) {
             console.error("Ошибка проверки кода:", error);
             showCodeError("Нет связи с сервером");
@@ -482,42 +549,29 @@
         }
     }
 
-    // Проверка сессии через API пока закомментирована (эндпоинт /api/auth/me не используется)
+    /* ==================== 6. ПРОВЕРКА СЕРВЕРНОЙ СЕССИИ (HTTP-ONLY COOKIE) ==================== */
+
     async function syncServerSession() {
-        // try {
-        //     const res = await fetch(ENDPOINTS.me, {
-        //         method: "GET",
-        //         headers: { "Accept": "application/json" },
-        //         credentials: "same-origin"
-        //     });
-        //
-        //     if (!res.ok) {
-        //         clearEmployeeId();
-        //         updateAuthInterface(false);
-        //         loadCaptcha();
-        //         return;
-        //     }
-        //
-        //     const data = await res.json();
-        //     if (data.authorized && data.employeeId) {
-        //         saveEmployeeId(data.employeeId);
-        //         showEmployeeId(data.employeeId);
-        //         closeModal();
-        //     } else {
-        //         clearEmployeeId();
-        //         updateAuthInterface(false);
-        //         loadCaptcha();
-        //     }
-        // } catch {
-        const savedId = getEmployeeId();
-        if (savedId) {
-            showEmployeeId(savedId);
-            closeModal();
-        } else {
+        try {
+            const { response, data } = await getJson(ENDPOINTS.me);
+
+            if (!response.ok) {
+                updateAuthInterface(false);
+                return;
+            }
+
+            if (data?.authorized && data.employeeId) {
+                pendingId = "";
+
+                showEmployeeId(data.employeeId);
+                closeModal();
+            } else {
+                updateAuthInterface(false);
+            }
+        } catch {
+            // Сервер недоступен — не показываем вход, пока сессия не подтверждена.
             updateAuthInterface(false);
-            hideCaptcha();
         }
-        // }
     }
 
     function initCodeBoxes() {
@@ -531,6 +585,11 @@
                 if (cell.value && cells[i + 1]) cells[i + 1].focus();
 
                 updateCodeBtn();
+
+                // Когда код введён полностью, убираем рамку и курсор с последней цифры.
+                if (getEnteredCode().length >= CODE_LENGTH) {
+                    cell.blur();
+                }
             });
 
             cell.addEventListener("keydown", event => {
@@ -553,23 +612,17 @@
                 cells[Math.min(text.length, CODE_LENGTH - 1)]?.focus();
                 clearCodeError();
                 updateCodeBtn();
+
+                if (getEnteredCode().length >= CODE_LENGTH) {
+                    document.activeElement?.blur();
+                }
             });
         });
     }
 
-    function updateCartBadge() {
-        const cartLink = document.querySelector(".cart-link");
-        if (!cartLink) return;
+    /* ==================== 7. МЕНЮ: КАТЕГОРИИ И ЗАГРУЗКА ==================== */
 
-        const badge = cartLink.querySelector(".cart-badge");
-        if (!badge) return;
-
-        const { count } = getTotals();
-
-        badge.textContent = count;
-        badge.hidden = count === 0;
-    }
-
+    /* Счётчик корзины обновляет cart.js (updateCartBadge), здесь только реакция на изменение. */
     window.addEventListener("cart:updated", () => {
         updateCartBadge();
 
@@ -623,16 +676,11 @@
         cardsGrid.innerHTML = "<p>Загрузка меню...</p>";
 
         try {
-            const response = await fetch(ENDPOINTS.menu, {
-                method: "GET",
-                headers: { "Accept": "application/json" }
-            });
+            const { response, data: products } = await getJson(ENDPOINTS.menu);
 
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
-
-            const products = await response.json();
 
             if (!Array.isArray(products)) {
                 throw new Error("Некорректный формат ответа API");
@@ -640,6 +688,13 @@
 
             allProducts = products;
             window.allProducts = allProducts;
+
+            // ВРЕМЕННО: тестовая картинка для карточки «Хот-дог».
+            // Удалить этот блок и img/test-hotdog.png, когда пользователь попросит.
+            const testDish = allProducts.find(product => product.code === "Г632");
+            if (testDish) {
+                testDish.image = "/img/test-hotdog.png";
+            }
 
             if (typeof applySearch === "function") {
                 applySearch();
@@ -655,6 +710,8 @@
         }
     }
 
+    /* ==================== 8. КАРТОЧКИ ТОВАРОВ ==================== */
+
     function createProductImage(product) {
         const imageContainer = document.createElement("div");
         imageContainer.className = "card-image";
@@ -663,11 +720,7 @@
             ? product.image.trim()
             : "";
 
-        const fallback = document.createElement("span");
-        fallback.textContent = "Фото скоро";
-
         if (!imageUrl) {
-            imageContainer.appendChild(fallback);
             return imageContainer;
         }
 
@@ -679,7 +732,6 @@
 
         img.addEventListener("error", () => {
             img.remove();
-            imageContainer.appendChild(fallback);
         }, { once: true });
 
         imageContainer.appendChild(img);
@@ -897,36 +949,38 @@
         });
     }
 
-    // Инициализация
+    /* ==================== 9. ИНИЦИАЛИЗАЦИЯ ==================== */
+
     document.addEventListener("DOMContentLoaded", () => {
+        // Убираем данные, которые могла оставить старая версия сайта.
+        try {
+            sessionStorage.removeItem("npk_pending_auth");
+        } catch {
+            // sessionStorage может быть недоступен в приватном режиме.
+        }
+
         const authForm = document.getElementById("authForm");
         const authInput = document.getElementById("authInput");
-        const captchaInput = document.getElementById("captchaInput");
-        const refreshBtn = document.getElementById("refreshCaptchaBtn");
         const loginBtn = document.getElementById("loginBtn");
         const logoutBtn = document.getElementById("logoutBtn");
         const mobileLoginBtn = document.getElementById("mobileLoginBtn");
         const mobileLogoutBtn = document.getElementById("mobileLogoutBtn");
         const authOverlay = document.getElementById("authOverlay");
+        const codeOverlay = document.getElementById("codeOverlay");
         const codeForm = document.getElementById("codeForm");
         const resendBtn = document.getElementById("resendBtn");
+        const captchaInput = document.getElementById("captchaInput");
+        const refreshCaptchaBtn = document.getElementById("refreshCaptchaBtn");
 
-        const savedId = getEmployeeId();
+        updateAuthInterface(false);
+        hideCaptcha();
 
-        if (savedId) {
-            showEmployeeId(savedId);
-            closeModal();
-        } else {
-            updateAuthInterface(false);
+        if (new URLSearchParams(window.location.search).get("login") === "1") {
+            openAuthModal();
         }
 
         syncServerSession();
         updateCartBadge();
-
-        refreshBtn?.addEventListener("click", () => {
-            clearAuthError();
-            loadCaptcha();
-        });
 
         loginBtn?.addEventListener("click", openAuthModal);
         mobileLoginBtn?.addEventListener("click", openAuthModal);
@@ -936,6 +990,12 @@
 
         authOverlay?.addEventListener("click", event => {
             if (event.target === authOverlay) {
+                closeModal();
+            }
+        });
+
+        codeOverlay?.addEventListener("click", event => {
+            if (event.target === codeOverlay) {
                 closeModal();
             }
         });
@@ -961,6 +1021,11 @@
             updateAuthBtn();
         });
 
+        refreshCaptchaBtn?.addEventListener("click", () => {
+            clearAuthError();
+            loadCaptcha();
+        });
+
         initCodeBoxes();
 
         codeForm?.addEventListener("submit", event => {
@@ -970,11 +1035,12 @@
 
         resendBtn?.addEventListener("click", resendCode);
 
-        if (authInput && !savedId) {
+        if (authInput) {
             authInput.focus();
         }
 
         updateAuthBtn();
+        loadCaptcha();
 
         initCategoryTabs();
         initProductControls();

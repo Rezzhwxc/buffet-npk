@@ -1,14 +1,44 @@
+/**
+ * Страница истории заказов: карточки, товары, статусы и пустые состояния.
+ * Порядок разделов:
+ * 1. Настройки и элементы
+ * 2. Даты, номера и статусы
+ * 3. Карточка заказа
+ * 4. Состояния и загрузка
+ */
+
 // В самом модуле 1С фигурирует путь /hs/api/orders/history; проверь точный шаблон URL в конфигураторе
+
+/* ==================== 1. НАСТРОЙКИ И ЭЛЕМЕНТЫ ==================== */
+
 const ENDPOINTS = {
     ordersHistory: `${API_BASE}/orders/history`
 };
 
 const ordersListEl = document.querySelector(".orders-list");
 
-function formatOrderDate(rawDate) {
-    if (!rawDate) return "";
+/* ==================== 2. ДАТЫ, НОМЕРА И СТАТУСЫ ==================== */
+
+function parseOrderDate(rawDate) {
+    if (!rawDate) return null;
     const parsed = new Date(rawDate);
-    if (Number.isNaN(parsed.getTime())) return String(rawDate);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatOrderDate(rawDate) {
+    const parsed = parseOrderDate(rawDate);
+    if (!parsed) return rawDate ? String(rawDate) : "";
+
+    return parsed.toLocaleDateString("ru-RU", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+    });
+}
+
+function formatOrderDateTime(rawDate) {
+    const parsed = parseOrderDate(rawDate);
+    if (!parsed) return rawDate ? String(rawDate) : "";
 
     return parsed.toLocaleString("ru-RU", {
         day: "2-digit",
@@ -19,6 +49,117 @@ function formatOrderDate(rawDate) {
     });
 }
 
+function getOrderNumber(order) {
+    const raw = String(order.orderNumber ?? order.orderId ?? "").trim();
+    return raw.replace(/^0+(?=\d)/, "");
+}
+
+function getStatusText(order) {
+    const raw = order.status
+        ?? order.statusName
+        ?? order.state
+        ?? order["Статус"]
+        ?? "";
+
+    if (raw && typeof raw === "object") {
+        return String(raw.name ?? raw.title ?? raw.value ?? "").trim();
+    }
+
+    return String(raw ?? "").trim();
+}
+
+// Статус приходит из базы, здесь только подбираем его визуальный вариант.
+function getStatusVariant(status) {
+    const value = normalizeText(status);
+
+    if (!value) return "neutral";
+
+    if (
+        value.includes("отмен") ||
+        value.includes("отказ") ||
+        value.includes("cancel")
+    ) {
+        return "cancelled";
+    }
+
+    if (
+        value.includes("выполн") ||
+        value.includes("заверш") ||
+        value.includes("достав") ||
+        value.includes("готов") ||
+        value.includes("complete") ||
+        value.includes("done")
+    ) {
+        return "done";
+    }
+
+    if (
+        value.includes("работ") ||
+        value.includes("обработ") ||
+        value.includes("progress") ||
+        value.includes("process")
+    ) {
+        return "progress";
+    }
+
+    if (
+        value.includes("нов") ||
+        value.includes("создан") ||
+        value.includes("new") ||
+        value.includes("created")
+    ) {
+        return "new";
+    }
+
+    return "neutral";
+}
+
+function repeatOrder(order, button) {
+    const items = Array.isArray(order.items) ? order.items : [];
+    if (!items.length) return;
+
+    button.disabled = true;
+
+    const cart = getCart();
+    let added = 0;
+
+    items.forEach(item => {
+        const code = String(item.code ?? "").trim();
+        if (!code) return;
+
+        const qtyToAdd = Math.max(1, Math.floor(Number(item.qty) || 1));
+        const existing = cart.find(entry => entry.code === code);
+        const currentQty = existing ? Number(existing.qty) || 0 : 0;
+
+        addToCart({
+            code,
+            name: item.name ?? "Товар",
+            price: Number(item.price) || 0,
+            category: item.category ?? "",
+            image: item.image ?? ""
+        });
+
+        setQty(code, Math.min(currentQty + qtyToAdd, MAX_QTY));
+        added += 1;
+    });
+
+    if (added > 0) {
+        window.location.href = "/pages/basket.html";
+    } else {
+        button.disabled = false;
+    }
+}
+
+/* ==================== 3. КАРТОЧКА ЗАКАЗА ==================== */
+
+// Сумма по строке заказа: берём готовое поле sum, если его нет — считаем сами.
+function getItemSum(item) {
+    if (item.sum !== undefined && item.sum !== null) {
+        return Number(item.sum) || 0;
+    }
+    return (Number(item.price) || 0) * (Number(item.qty) || 0);
+}
+
 function createOrderCard(order) {
     const card = document.createElement("article");
     card.className = "order-card";
@@ -27,34 +168,50 @@ function createOrderCard(order) {
     header.className = "order-card-header";
 
     const title = document.createElement("h2");
-    const numText = order.orderNumber ?? order.orderId ?? "";
-    const dateText = formatOrderDate(order.date);
-    title.textContent = dateText ? `Заказ № ${numText} (${dateText})` : `Заказ № ${numText}`;
+    title.className = "order-card-title";
+    title.textContent = `Заказ № ${getOrderNumber(order)}`;
 
-    const statusP = document.createElement("p");
-    statusP.textContent = "Статус: ";
-    const statusSpan = document.createElement("span");
-    statusSpan.textContent = order.status ?? "";
-    statusP.appendChild(statusSpan);
+    const date = document.createElement("span");
+    date.className = "order-card-date";
+    date.textContent = formatOrderDate(order.date);
+    date.title = formatOrderDateTime(order.date);
 
-    header.append(title, statusP);
+    const statusText = getStatusText(order);
+
+    const statusBadge = document.createElement("span");
+    statusBadge.className = `order-status order-status--${getStatusVariant(statusText)}`;
+    statusBadge.textContent = statusText || "Без статуса";
+
+    const items = Array.isArray(order.items) ? order.items : [];
+
+    const repeatButton = document.createElement("button");
+    repeatButton.type = "button";
+    repeatButton.className = "repeat-order";
+    repeatButton.textContent = "Повторить заказ";
+    repeatButton.disabled = items.length === 0;
+    repeatButton.addEventListener("click", () => repeatOrder(order, repeatButton));
+
+    header.append(title);
+
+    if (date.textContent) {
+        header.append(date);
+    }
+
+    header.append(statusBadge, repeatButton);
 
     const table = document.createElement("div");
     table.className = "order-table";
 
     const tableHeader = document.createElement("div");
     tableHeader.className = "order-table-header";
-    ["Товары", "Количество", "Цена", "Кабинет"].forEach(label => {
+    ["Товары", "Количество", "Цена"].forEach(label => {
         const span = document.createElement("span");
         span.textContent = label;
         tableHeader.appendChild(span);
     });
     table.appendChild(tableHeader);
 
-    const items = Array.isArray(order.items) ? order.items : [];
-    const cabinet = order.cabinet ?? "";
-
-    items.forEach((item, index) => {
+    items.forEach(item => {
         const row = document.createElement("div");
         row.className = "order-item";
 
@@ -62,87 +219,163 @@ function createOrderCard(order) {
         nameSpan.textContent = item.name ?? item.code ?? "Товар";
 
         const qtySpan = document.createElement("span");
-        qtySpan.textContent = `${item.qty ?? 0}шт`;
+        qtySpan.textContent = `${item.qty ?? 0} шт`;
 
         const priceSpan = document.createElement("span");
-        const rowSum = item.sum !== undefined ? item.sum : (Number(item.price) || 0) * (Number(item.qty) || 0);
-        priceSpan.textContent = formatPrice(rowSum);
+        priceSpan.textContent = formatPrice(getItemSum(item));
 
-        const cabSpan = document.createElement("span");
-        cabSpan.className = "order-cabinet";
-        cabSpan.textContent = index === 0 ? cabinet : "";
-
-        row.append(nameSpan, qtySpan, priceSpan, cabSpan);
+        row.append(nameSpan, qtySpan, priceSpan);
         table.appendChild(row);
     });
 
-    const totalDiv = document.createElement("div");
-    totalDiv.className = "order-total";
+    const footer = document.createElement("div");
+    footer.className = "order-card-footer";
 
-    const totalLabel = document.createElement("strong");
-    totalLabel.textContent = "ИТОГО:";
+    const cabinet = document.createElement("span");
+    cabinet.className = "order-cabinet";
+    cabinet.textContent = order.cabinet
+        ? `Кабинет ${order.cabinet}`
+        : "Кабинет не указан";
 
-    const totalLine = document.createElement("span");
-    totalLine.className = "order-total-line";
+    const total = document.createElement("div");
+    total.className = "order-total";
+
+    const totalLabel = document.createElement("span");
+    totalLabel.className = "order-total-label";
+    totalLabel.textContent = "Итого:";
+
+    const computedTotal = items.reduce((sum, item) => sum + getItemSum(item), 0);
 
     const totalValue = document.createElement("strong");
-    totalValue.textContent = formatPrice(order.total);
+    totalValue.className = "order-total-price";
+    totalValue.textContent = formatPrice(order.total ?? computedTotal);
 
-    totalDiv.append(totalLabel, totalLine, totalValue);
+    total.append(totalLabel, totalValue);
+    footer.append(cabinet, total);
 
-    card.append(header, table, totalDiv);
+    card.append(header, table, footer);
     return card;
+}
+
+/* ==================== 4. СОСТОЯНИЯ И ЗАГРУЗКА ==================== */
+
+const ORDERS_STATE_ICONS = {
+    login: `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="3.5"></circle>
+            <path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"></path>
+        </svg>
+    `,
+    empty: `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.6 8h12.8l-1 11.2a1.7 1.7 0 0 1-1.7 1.5H8.3a1.7 1.7 0 0 1-1.7-1.5L5.6 8Z"></path>
+            <path d="M9 8V6.4a3 3 0 0 1 6 0V8"></path>
+            <path d="M9.4 12.2h5.2"></path>
+        </svg>
+    `,
+    error: `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8.4"></circle>
+            <path d="M12 7.8v4.8"></path>
+            <circle cx="12" cy="16.1" r="0.9" fill="currentColor" stroke="none"></circle>
+        </svg>
+    `
+};
+
+function renderOrdersState({
+    variant,
+    title,
+    text,
+    actionLabel = "",
+    actionHref = "",
+    retry = false
+}) {
+    const action = retry
+        ? `<button type="button" class="orders-state-action" data-orders-retry>${actionLabel}</button>`
+        : actionLabel
+            ? `<a class="orders-state-action" href="${actionHref}">${actionLabel}</a>`
+            : "";
+
+    const icon = variant === "loading"
+        ? `<span class="orders-state-spinner" aria-hidden="true"></span>`
+        : (ORDERS_STATE_ICONS[variant] || ORDERS_STATE_ICONS.empty);
+
+    ordersListEl.innerHTML = `
+        <section class="orders-state orders-state--${variant}" aria-live="polite">
+            <div class="orders-state-icon" aria-hidden="true">${icon}</div>
+            <h2 class="orders-state-title">${title}</h2>
+            <p class="orders-state-text">${text}</p>
+            ${action}
+        </section>
+    `;
+
+    ordersListEl
+        .querySelector("[data-orders-retry]")
+        ?.addEventListener("click", loadOrdersHistory);
 }
 
 async function loadOrdersHistory() {
     if (!ordersListEl) return;
 
-    const employeeId = getEmployeeId();
-
-    if (!employeeId) {
-        ordersListEl.innerHTML = `
-            <p class="orders-empty">
-                Сначала войдите по ID сотрудника на <a href="/pages/index.html">главной странице</a>.
-            </p>
-        `;
-        return;
-    }
-
-    ordersListEl.innerHTML = "<p>Загрузка истории заказов...</p>";
+    renderOrdersState({
+        variant: "loading",
+        title: "Загружаем заказы",
+        text: "Это займёт пару секунд."
+    });
 
     try {
-        const url = `${ENDPOINTS.ordersHistory}?employeeId=${encodeURIComponent(employeeId)}&limit=20`;
-        const response = await fetch(url, {
-            method: "GET",
-            headers: {
-                "Accept": "application/json"
-            }
-        });
+        const url = `${ENDPOINTS.ordersHistory}?limit=20`;
+        const { response, data } = await getJson(url);
 
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            throw new Error(data.message || `HTTP ${response.status}`);
+        if (response.status === 401) {
+            renderOrdersState({
+                variant: "login",
+                title: "Войдите в аккаунт",
+                text: "История заказов доступна после входа по ID сотрудника.",
+                actionLabel: "Войти по ID",
+                actionHref: "/pages/index.html?login=1"
+            });
+            return;
         }
 
-        if (!Array.isArray(data)) {
+        if (!response.ok) {
+            throw new Error(data?.message || `HTTP ${response.status}`);
+        }
+
+        const orders = Array.isArray(data)
+            ? data
+            : (Array.isArray(data.orders) ? data.orders : null);
+
+        if (!orders) {
             throw new Error("Некорректный формат истории заказов");
         }
 
         ordersListEl.innerHTML = "";
 
-        if (data.length === 0) {
-            ordersListEl.innerHTML = "<p class=\"orders-empty\">Заказов пока нет.</p>";
+        if (orders.length === 0) {
+            renderOrdersState({
+                variant: "empty",
+                title: "Заказов пока нет",
+                text: "Когда вы оформите первый заказ, он появится здесь — с составом, статусом и суммой.",
+                actionLabel: "Перейти в меню",
+                actionHref: "/pages/index.html"
+            });
             return;
         }
 
-        data.forEach(order => {
+        orders.forEach(order => {
             ordersListEl.appendChild(createOrderCard(order));
         });
 
     } catch (error) {
         console.error("Ошибка загрузки истории заказов:", error);
-        ordersListEl.innerHTML = "<p class=\"orders-empty\">Не удалось загрузить историю заказов.</p>";
+        renderOrdersState({
+            variant: "error",
+            title: "Не удалось загрузить заказы",
+            text: "Проверьте подключение к сети и попробуйте ещё раз.",
+            actionLabel: "Повторить",
+            retry: true
+        });
     }
 }
 

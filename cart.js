@@ -1,6 +1,12 @@
 /**
  * Корзина: хранение в localStorage и операции с товарами.
  * Используется на страницах меню и корзины.
+ * Порядок разделов:
+ * 1. Настройки
+ * 2. Хранилище
+ * 3. Операции
+ * 4. Итоги
+ * 5. Счётчик в кнопке
  */
 
 /* ==================== НАСТРОЙКИ ==================== */
@@ -39,12 +45,22 @@ function addToCart(product) {
 
     if (item) {
         item.qty = Math.min(item.qty + 1, MAX_QTY);
+
+        // Дозаполняем данные, если товар попал в корзину раньше без них.
+        if (!item.category && product.category) {
+            item.category = product.category;
+        }
+        if (!item.image && product.image) {
+            item.image = product.image;
+        }
     } else {
         cart.push({
             code,
             name: product.name ?? "Без названия",
             price: Number(product.price) || 0,
-            qty: 1
+            qty: 1,
+            category: String(product.category ?? "").trim(),
+            image: String(product.image ?? "").trim()
         });
     }
 
@@ -78,13 +94,16 @@ function clearCart() {
 /* ==================== ИТОГИ ==================== */
 
 function getTotals(cart = getCart()) {
-    return cart.reduce(
-        (acc, i) => ({
-            count: acc.count + i.qty,
-            total: acc.total + i.qty * i.price
-        }),
-        { count: 0, total: 0 }
-    );
+    let count = 0;
+    let total = 0;
+
+    for (const item of cart) {
+        const qty = Number(item.qty) || 0;
+        count += qty;
+        total += qty * (Number(item.price) || 0);
+    }
+
+    return { count, total };
 }
 
 /* ==================== СЧЁТЧИК В КНОПКЕ ==================== */
@@ -97,7 +116,7 @@ function updateCartBadge() {
 
     badges.forEach(badge => {
         badge.textContent = String(count);
-        badge.hidden = false;
+        badge.hidden = count === 0;
     });
 }
 

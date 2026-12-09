@@ -33,7 +33,7 @@
 
       <div class="menu-user-actions">
         <div class="menu-user-buttons">
-          <a href="/pages/orders.html" class="button menu-orders-button">
+          <a href="/pages/orders.html" class="button">
             Заказы
             <img src="/img/history.png" alt="" class="img-shop">
           </a>
@@ -53,13 +53,9 @@
       </div>
     </div>
 
-    <div class="serch-box">
-      <input id="index-search" type="text" placeholder="Поиск">
-    </div>
+    <input id="index-search" type="text" placeholder="Поиск">
 
-    <div class="content">
-      <div class="cards-grid"></div>
-    </div>
+    <div class="cards-grid"></div>
   </div>
 
   <div class="auth-overlay" id="authOverlay">
@@ -93,10 +89,12 @@
     <div class="auth-modal">
       <h2>ПОДТВЕРЖДЕНИЕ</h2>
       <form class="auth-form" id="codeForm" novalidate>
-        <p class="auth-label auth-label-wrap" id="codeInfoText">Код отправлен на привязанную почту <b id="codeEmailShown"></b></p>
+        <p class="auth-label auth-label-wrap">Если такой сотрудник есть, код отправлен на его почту <b id="codeEmailShown"></b></p>
 
         <div class="code-boxes" id="codeBoxes">
           <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
+          <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
           <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
           <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
           <input type="text" inputmode="numeric" maxlength="1" autocomplete="off">
