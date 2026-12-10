@@ -85,8 +85,7 @@ const RIPPLE_SELECTOR = [
     ".orders-state-action",
     ".auth-modal button[type='submit']",
     ".auth-modal button.custom-captcha-refresh",
-    ".menu-user-top .login-button",
-    ".menu-user-top .logout-button"
+    ".menu-user-top .login-button"
 ].join(", ");
 
 function spawnRipple(button, clientX, clientY) {

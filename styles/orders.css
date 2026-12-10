@@ -14,14 +14,14 @@
 /* ==================== 1. ПЕРЕМЕННЫЕ И СТРАНИЦА ==================== */
 
 .orders-page {
-  --orders-bg: #f5f6f8;
+  --orders-bg: #F1F3F6;
   --orders-card: #ffffff;
-  --orders-card-border: #e4e7ec;
-  --orders-heading: #111111;
-  --orders-text: #292929;
+  --orders-card-border: #DDE1E8;
+  --orders-heading: #252A33;
+  --orders-text: #252A33;
   --orders-muted: #747982;
   --orders-thead: #5b6068;
-  --orders-divider: #e4e7ec;
+  --orders-divider: #DDE1E8;
   --orders-pill: #565656;
   --orders-pill-text: #f2f2f2;
   --orders-accent: #3a5ec3;
@@ -565,14 +565,14 @@
 
 @media (prefers-color-scheme: dark) {
   .orders-page {
-    --orders-bg: #1b1b1b;
-    --orders-card: #2a2a2c;
-    --orders-card-border: #6c6c6c;
+    --orders-bg: #191B20;
+    --orders-card: #26282E;
+    --orders-card-border: #3A3D45;
     --orders-heading: #ffffff;
     --orders-text: #e4e4e4;
     --orders-muted: #939393;
     --orders-thead: #939393;
-    --orders-divider: #3a3a3a;
+    --orders-divider: #3A3D45;
     --orders-pill: #565656;
     --orders-pill-text: #f2f2f2;
     --orders-accent: #3a5ec3;

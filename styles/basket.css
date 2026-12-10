@@ -17,21 +17,23 @@
 /* ==================== 1. ПЕРЕМЕННЫЕ ТЕМЫ ==================== */
 
 .basket-page {
-  --basket-bg: #f5f6f8;
+  --basket-bg: #F1F3F6;
   --basket-panel: #ffffff;
   --basket-panel-header: #ffffff;
   --basket-summary: #ffffff;
-  --basket-border: #e4e7ec;
-  --basket-control-border: #d8dde5;
-  --basket-text: #252529;
+  --basket-border: #DDE1E8;
+  --basket-control-border: #DDE1E8;
+  --basket-input-bg: var(--basket-bg);
+  --basket-input-radius: 4px;
+  --basket-text: #252A33;
   --basket-muted: #7d828b;
   --basket-accent: #3a5ec3;
   --basket-accent-hover: #3253ae;
-  --basket-image-bg: #e9ebef;
-  --basket-tile: #f5f6f8;
-  --basket-tile-border: #e4e7ec;
+  --basket-image-bg: #E7EAF0;
+  --basket-tile: #F1F3F6;
+  --basket-tile-border: #DDE1E8;
   --basket-dropdown: #ffffff;
-  --basket-disabled-bg: #e4e7ec;
+  --basket-disabled-bg: #E7EAF0;
   --basket-disabled-text: #9aa0a8;
   --basket-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
 
@@ -387,14 +389,14 @@
   width: 100%;
   height: 40px;
   padding: 0 38px 0 12px;
-  background-color: transparent;
+  background-color: var(--basket-input-bg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' fill='none' stroke='%238f8f96' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 12px 8px;
   color: var(--basket-text);
   border: 1px solid var(--basket-control-border);
-  border-radius: 4px;
+  border-radius: var(--basket-input-radius);
   outline: none;
   font-family: inherit;
   font-size: 13px;
@@ -458,9 +460,10 @@
 .modal {
   width: min(100%, 400px);
   padding: 24px;
+  border: 1px solid var(--basket-border);
   border-radius: 12px;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--basket-panel);
+  color: var(--basket-text);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
   animation: modal-in 0.15s ease-out;
 }
@@ -632,7 +635,7 @@
   flex-direction: column;
   align-items: center;
   gap: 18px;
-  color: #2a2a2a;
+  color: #252A33;
   background: #fff;
   border: 1px solid var(--basket-accent);
   border-radius: 10px;
@@ -1016,21 +1019,23 @@
 
 @media (prefers-color-scheme: dark) {
   .basket-page {
-    --basket-bg: #1b1b1b;
-    --basket-panel: #1b1b1b;
-    --basket-panel-header: #2a2a2c;
-    --basket-summary: #2a2a2c;
-    --basket-border: #4a4a4a;
-    --basket-control-border: #5a5a5a;
+    --basket-bg: #191B20;
+    /* Фон списка товаров совпадает с фоном карточек меню (styles/index.css, .card). */
+    --basket-panel: #26282E;
+    --basket-panel-header: #26282E;
+    --basket-summary: #26282E;
+    --basket-border: #3A3D45;
+    --basket-control-border: #3A3D45;
     --basket-text: #f2f2f2;
     --basket-muted: #a3a3a3;
     --basket-accent: #3a5ec3;
     --basket-accent-hover: #4668ce;
-    --basket-image-bg: #d9d9d9;
-    --basket-tile: #2a2a2c;
-    --basket-tile-border: #505050;
-    --basket-dropdown: #262626;
-    --basket-disabled-bg: #3a3a3a;
+    --basket-image-bg: #2D3037;
+    --basket-input-bg: #191B20;
+    --basket-tile: #26282E;
+    --basket-tile-border: #3A3D45;
+    --basket-dropdown: #26282E;
+    --basket-disabled-bg: #2D3037;
     --basket-disabled-text: #888888;
     --basket-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   }
@@ -1051,7 +1056,7 @@
   }
 
   .receipt {
-    background: #232323;
+    background: #26282E;
     color: #f2f2f2;
     border-color: var(--basket-border);
   }
@@ -1059,4 +1064,57 @@
   .receipt-item-dots { border-bottom-color: #aaaaaa; }
 
   .modal-btn-danger { background: #3a5ec3; }
+}
+.order-comment-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.order-comment-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.order-comment-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.order-comment-optional {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.order-comment-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border-radius: var(--basket-input-radius);
+  border: 1px solid var(--basket-control-border);
+  background: var(--basket-input-bg);
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.order-comment-textarea:focus {
+  outline: none;
+  border-color: var(--basket-accent);
+  box-shadow: 0 0 0 3px rgba(58, 94, 195, 0.18);
+}
+
+.order-comment-meta {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.order-comment-counter {
+  font-size: 12px;
+  opacity: 0.65;
 }

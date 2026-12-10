@@ -49,9 +49,13 @@ const CAPTCHA_TTL_MS = 2 * 60 * 1000;
 const CHARS = "абвгдежзиклмнопрстуфхцчшщэюя";
 const ID_RE = /^\d+$/;
 
+const IMAGE_CACHE_TTL_MS = 60 * 60 * 1000;
+const IMAGE_CODE_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{1,32}$/;
+
 const captchaStore = new Map();
 const rateLimitStore = new Map();
 const verifyLimitStore = new Map();
+const imageCache = new Map();
 
 setInterval(() => {
     const now = Date.now();
@@ -63,6 +67,9 @@ setInterval(() => {
     }
     for (const [key, item] of verifyLimitStore.entries()) {
         if (item.resetAt <= now) verifyLimitStore.delete(key);
+    }
+    for (const [code, entry] of imageCache.entries()) {
+        if (entry.expiresAt <= now) imageCache.delete(code);
     }
 }, 30 * 1000).unref?.();
 
@@ -78,21 +85,14 @@ function parseEmployeeId(value) {
     return ID_RE.test(employeeId) && Number(employeeId) > 0 ? employeeId : "";
 }
 
-// ==================== 2. ЗАПРОСЫ К 1С ====================
-
-class OneCError extends Error {
-    constructor(message, status = 502) {
-        super(message);
-        this.name = "OneCError";
-        this.status = status;
-    }
-}
-
-async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
+function buildOneCHeaders(accept = "application/json") {
     const headers = {
-        "Accept": "application/json",
-        "Content-Type": "application/json"
+        "Accept": accept
     };
+
+    if (accept === "application/json") {
+        headers["Content-Type"] = "application/json";
+    }
 
     if (process.env.API_LOGIN && process.env.API_PASSWORD) {
         const credentials = Buffer
@@ -105,9 +105,23 @@ async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
         headers["X-Api-Secret"] = process.env.API_SECRET;
     }
 
+    return headers;
+}
+
+// ==================== 2. ЗАПРОСЫ К 1С ====================
+
+class OneCError extends Error {
+    constructor(message, status = 502) {
+        super(message);
+        this.name = "OneCError";
+        this.status = status;
+    }
+}
+
+async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
     const options = {
         method,
-        headers,
+        headers: buildOneCHeaders("application/json"),
         signal: AbortSignal.timeout(timeoutMs)
     };
     if (body) {
@@ -118,7 +132,7 @@ async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
 
     try {
         response = await fetch(`${ONEC_BASE_URL}${path}`, options);
-    } catch (error) {
+    } catch {
         throw new OneCError("1С недоступна. Проверьте подключение к серверу", 502);
     }
 
@@ -466,6 +480,60 @@ function proxyGet(route, buildPath, fallbackMessage, { auth = false } = {}) {
 proxyGet("/api/menu", () => "/menu", "Не удалось получить меню из 1С");
 
 proxyGet("/api/locations", () => "/locations", "Не удалось получить кабинеты из 1С");
+
+app.get("/api/image", async (req, res) => {
+    const rawCode = sanitizeControlChars(req.query?.code);
+    if (!rawCode || !IMAGE_CODE_RE.test(rawCode)) {
+        return res.status(400).json({ error: "Некорректный код товара" });
+    }
+
+    const now = Date.now();
+    const cached = imageCache.get(rawCode);
+    if (cached && cached.expiresAt > now) {
+        res.setHeader("Content-Type", cached.contentType);
+        res.setHeader("Cache-Control", "public, max-age=3600");
+        return res.send(cached.buffer);
+    }
+
+    try {
+        const response = await fetch(
+            `${ONEC_BASE_URL}/image?code=${encodeURIComponent(rawCode)}`,
+            {
+                method: "GET",
+                headers: buildOneCHeaders("*/*"),
+                signal: AbortSignal.timeout(15000)
+            }
+        );
+
+        if (!response.ok) {
+            return res.status(response.status === 404 ? 404 : 502).end();
+        }
+
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (!buffer.length) {
+            return res.status(404).end();
+        }
+
+        const contentType = response.headers.get("content-type") || "image/jpeg";
+
+        if (imageCache.size >= 500) {
+            const oldestKey = imageCache.keys().next().value;
+            imageCache.delete(oldestKey);
+        }
+
+        imageCache.set(rawCode, {
+            buffer,
+            contentType,
+            expiresAt: now + IMAGE_CACHE_TTL_MS
+        });
+
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("Cache-Control", "public, max-age=3600");
+        return res.send(buffer);
+    } catch {
+        return res.status(502).end();
+    }
+});
 
 proxyGet(
     "/api/orders/history",

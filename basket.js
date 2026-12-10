@@ -16,8 +16,11 @@
 const ENDPOINTS = {
     createOrder: `${API_BASE}/orders`,
     locations: `${API_BASE}/locations`,
-    menu: `${API_BASE}/menu`
+    menu: `${API_BASE}/menu`,
+    image: `${API_BASE}/image`
 };
+
+const MAX_COMMENT_LENGTH = 200;
 
 const itemsList = document.querySelector(".cart-items-list");
 const totalEl = document.querySelector(".order-total-price");
@@ -26,6 +29,8 @@ const clearBtn = document.querySelector(".clear-cart");
 const checkoutForm = document.querySelector(".checkout-form");
 const checkoutBtn = document.querySelector(".checkout-button");
 const locationSelect = document.getElementById("delivery-location");
+const commentInput = document.getElementById("orderComment");
+const commentCounter = document.getElementById("orderCommentCounter");
 
 const receiptOverlay = document.getElementById("receiptOverlay");
 const receipt = receiptOverlay?.querySelector(".receipt");
@@ -53,6 +58,23 @@ function escapeHtml(value) {
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;");
+}
+
+function getProductImageUrl(item) {
+    const code = sanitizeSingleLine(item?.code);
+    const hasImage = typeof item?.image === "string" && item.image.trim() !== "";
+
+    if (code && (hasImage || item?.hasImage !== false)) {
+        return `${ENDPOINTS.image}?code=${encodeURIComponent(code)}`;
+    }
+
+    return "/img/image.png";
+}
+
+function updateCommentCounter() {
+    if (!commentInput || !commentCounter) return;
+    const len = commentInput.value.length;
+    commentCounter.textContent = `${len} / ${MAX_COMMENT_LENGTH}`;
 }
 
 /* ==================== 3. МОДАЛЬНОЕ ПОДТВЕРЖДЕНИЕ ==================== */
@@ -171,7 +193,7 @@ function createItem(item) {
     article.dataset.code = item.code;
 
     const name = escapeHtml(item.name);
-    const image = escapeHtml(item.image || "/img/image.png");
+    const imageSrc = escapeHtml(getProductImageUrl(item));
     const category = String(item.category ?? "").trim();
     const isDrinks = normalizeText(category).includes("напит");
 
@@ -181,9 +203,10 @@ function createItem(item) {
 
     article.innerHTML = `
         <img
-            src="${image}"
+            src="${imageSrc}"
             alt="${name}"
             class="basket-item-image"
+            decoding="async"
         >
 
         <div class="basket-item-info">
@@ -245,9 +268,21 @@ function createItem(item) {
     `;
 
     const imageEl = article.querySelector(".basket-item-image");
-    imageEl?.addEventListener("error", () => {
-        imageEl.src = "/img/image.png";
-    }, { once: true });
+    if (imageEl) {
+        const markLoaded = () => imageEl.classList.add("is-loaded");
+
+        imageEl.addEventListener("load", markLoaded, { once: true });
+        imageEl.addEventListener("error", () => {
+            if (!imageEl.src.endsWith("/img/image.png")) {
+                imageEl.src = "/img/image.png";
+            }
+            markLoaded();
+        }, { once: true });
+
+        if (imageEl.complete && imageEl.naturalWidth > 0) {
+            markLoaded();
+        }
+    }
 
     return article;
 }
@@ -327,6 +362,8 @@ clearBtn?.addEventListener("click", async () => {
     }
 });
 
+commentInput?.addEventListener("input", updateCommentCounter);
+
 /* ==================== 6. ЧЕК ==================== */
 
 function closeReceipt() {
@@ -390,10 +427,12 @@ checkoutForm?.addEventListener("submit", async event => {
         return;
     }
 
+    const comment = sanitizeSingleLine(commentInput?.value).slice(0, MAX_COMMENT_LENGTH);
     const { count, total } = getTotals(cart);
 
     const payload = {
         location,
+        comment,
         items: cart.map(item => ({
             code: sanitizeSingleLine(item.code),
             qty: item.qty
@@ -429,6 +468,10 @@ checkoutForm?.addEventListener("submit", async event => {
         };
 
         showReceipt(orderForReceipt, result.orderNumber);
+        if (commentInput) {
+            commentInput.value = "";
+            updateCommentCounter();
+        }
         clearCart();
         render();
 
@@ -468,10 +511,10 @@ function getCabinetLabel(cabinet) {
     return name || code;
 }
 
-// Дополняет старые позиции корзины категорией и картинкой из меню.
+// Дополняет позиции корзины категорией и признаком наличия картинки из меню.
 async function enrichCartItems() {
     const cart = getCart();
-    if (!cart.some(item => !item.category || !item.image)) return;
+    if (!cart.some(item => !item.category || !item.image || item.hasImage === undefined)) return;
 
     try {
         const { response, data: products } = await getJson(ENDPOINTS.menu);
@@ -495,8 +538,18 @@ async function enrichCartItems() {
                 changed = true;
             }
 
-            if (!item.image && product.image) {
-                item.image = String(product.image).trim();
+            const hasProductImage = typeof product.image === "string" && product.image.trim() !== "";
+            if (item.hasImage !== hasProductImage) {
+                item.hasImage = hasProductImage;
+                changed = true;
+            }
+
+            const expectedUrl = hasProductImage
+                ? `${ENDPOINTS.image}?code=${encodeURIComponent(String(item.code))}`
+                : "/img/image.png";
+
+            if (item.image !== expectedUrl) {
+                item.image = expectedUrl;
                 changed = true;
             }
         });
@@ -715,5 +768,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 /* ==================== 8. ЗАПУСК ==================== */
 
+updateCommentCounter();
 render();
 enrichCartItems();

@@ -19,13 +19,14 @@
         verifyCode: `${API_BASE}/auth/verify-code`,
         me: `${API_BASE}/auth/me`,
         logout: `${API_BASE}/auth/logout`,
-        menu: `${API_BASE}/menu`
+        menu: `${API_BASE}/menu`,
+        image: `${API_BASE}/image`
     };
 
     const CODE_LENGTH = 8;
     const RESEND_SECONDS = 60;
     const ID_RE = /^\d+$/;
-    
+
     let allProducts = [];
     let activeCategory = "Все";
     let currentCaptchaId = "";
@@ -514,7 +515,7 @@
         hideCaptcha();
         showCaptcha();
         updateAuthBtn();
-    }   
+    }
 
     async function verifyCode() {
         const codeBtn = document.getElementById("codeBtn");
@@ -537,11 +538,11 @@
                 return;
             }
 
-                showEmployeeId(data.employeeId);
+            showEmployeeId(data.employeeId);
 
-                pendingId = "";
+            pendingId = "";
 
-                closeModal();
+            closeModal();
         } catch (error) {
             console.error("Ошибка проверки кода:", error);
             showCodeError("Нет связи с сервером");
@@ -668,12 +669,48 @@
         });
     }
 
+    function renderMenuSkeletons(count = 8) {
+        const cardsGrid = document.querySelector(".cards-grid");
+        if (!cardsGrid) return;
+
+        cardsGrid.innerHTML = "";
+
+        for (let i = 0; i < count; i++) {
+            const card = document.createElement("div");
+            card.className = "card card-skeleton";
+            card.setAttribute("aria-hidden", "true");
+
+            const imageBox = document.createElement("div");
+            imageBox.className = "card-image skeleton-box";
+
+            const content = document.createElement("div");
+            content.className = "card-content";
+
+            const titleLine = document.createElement("div");
+            titleLine.className = "skeleton-line skeleton-title";
+
+            const priceLine = document.createElement("div");
+            priceLine.className = "skeleton-line skeleton-price";
+
+            const btnBox = document.createElement("div");
+            btnBox.className = "skeleton-line skeleton-btn";
+
+            const footer = document.createElement("div");
+            footer.className = "card-footer";
+
+            footer.append(priceLine, btnBox);
+            content.append(titleLine, footer);
+            card.append(imageBox, content);
+            cardsGrid.appendChild(card);
+        }
+    }
+
     async function loadMenu() {
         const cardsGrid = document.querySelector(".cards-grid");
 
         if (!cardsGrid) return;
 
-        cardsGrid.innerHTML = "<p>Загрузка меню...</p>";
+        renderMenuSkeletons(8);
 
         try {
             const { response, data: products } = await getJson(ENDPOINTS.menu);
@@ -688,13 +725,6 @@
 
             allProducts = products;
             window.allProducts = allProducts;
-
-            // ВРЕМЕННО: тестовая картинка для карточки «Хот-дог».
-            // Удалить этот блок и img/test-hotdog.png, когда пользователь попросит.
-            const testDish = allProducts.find(product => product.code === "Г632");
-            if (testDish) {
-                testDish.image = "/img/test-hotdog.png";
-            }
 
             if (typeof applySearch === "function") {
                 applySearch();
@@ -714,27 +744,39 @@
 
     function createProductImage(product) {
         const imageContainer = document.createElement("div");
-        imageContainer.className = "card-image";
+        imageContainer.className = "card-image is-loading";
 
-        const imageUrl = typeof product.image === "string"
-            ? product.image.trim()
-            : "";
+        const hasImage = typeof product.image === "string" && product.image.trim() !== "";
+        const code = String(product.code ?? "").trim();
 
-        if (!imageUrl) {
+        if (!hasImage || !code) {
+            imageContainer.classList.remove("is-loading");
             return imageContainer;
         }
 
         const img = document.createElement("img");
-
-        img.src = imageUrl;
+        img.src = `${ENDPOINTS.image}?code=${encodeURIComponent(code)}`;
         img.alt = product.name ?? "Товар";
-        img.loading = "lazy";
+        img.decoding = "async";
+
+        const finishLoading = () => {
+            imageContainer.classList.remove("is-loading");
+            img.classList.add("is-loaded");
+        };
+
+        img.addEventListener("load", finishLoading, { once: true });
 
         img.addEventListener("error", () => {
+            imageContainer.classList.remove("is-loading");
             img.remove();
         }, { once: true });
 
         imageContainer.appendChild(img);
+
+        // Если браузер уже взял картинку из кэша мгновенно
+        if (img.complete && img.naturalWidth > 0) {
+            finishLoading();
+        }
 
         return imageContainer;
     }
@@ -753,7 +795,7 @@
 
             button.type = "button";
             button.className = "card-btn";
-            button.textContent = "В корзину";
+            button.textContent = "+ В корзину";
             button.dataset.action = "add";
             button.dataset.code = code;
 
@@ -923,6 +965,15 @@
 
             const imageContainer = createProductImage(product);
 
+            const category = String(product.category ?? "").trim();
+
+            if (category) {
+                const categoryBadge = document.createElement("span");
+                categoryBadge.className = "card-category";
+                categoryBadge.textContent = category;
+                card.append(categoryBadge);
+            }
+
             const content = document.createElement("div");
             content.className = "card-content";
 
@@ -942,7 +993,11 @@
 
             const controls = createProductControls(product);
 
-            content.append(title, price, controls);
+            const footer = document.createElement("div");
+            footer.className = "card-footer";
+
+            footer.append(price, controls);
+            content.append(title, footer);
             card.append(imageContainer, content);
 
             cardsGrid.appendChild(card);
