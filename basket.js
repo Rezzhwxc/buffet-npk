@@ -198,10 +198,8 @@ function createItem(item) {
     const name = escapeHtml(item.name);
     const imageSrc = escapeHtml(getProductImageUrl(item));
     const category = String(item.category ?? "").trim();
-    const isDrinks = normalizeText(category).includes("напит");
-
     const categoryMarkup = category
-        ? `<span class="basket-item-category${isDrinks ? " basket-item-category--drinks" : ""}">${escapeHtml(category)}</span>`
+        ? `<span class="basket-item-category">${escapeHtml(category)}</span>`
         : "";
 
     article.innerHTML = `

@@ -120,3 +120,67 @@ document.addEventListener("pointerenter", event => {
 
     spawnRipple(button, event.clientX, event.clientY);
 }, true);
+
+/* ==================== ID СОТРУДНИКА В ШАПКЕ ==================== */
+
+/**
+ * Показывает ID в шапке страниц, где есть блок .page-session.
+ * На главной этим управляет script.js, здесь — корзина и заказы.
+ */
+async function syncPageSession() {
+    const idEl = document.querySelector(".page-session-id");
+    const logoutBtn = document.querySelector(".page-session-logout");
+
+    if (!idEl && !logoutBtn) return;
+
+    try {
+        const { response, data } = await getJson(`${API_BASE}/auth/me`);
+        const authorized = response.ok && data?.authorized && data.employeeId;
+
+        if (authorized) {
+            if (idEl) {
+                const label = `ID: ${data.employeeId}`;
+
+                // Вошедший ID — не ссылка, поэтому заменяем её на обычный текст.
+                if (idEl.tagName === "A") {
+                    const span = document.createElement("span");
+                    span.className = "page-session-id";
+                    span.textContent = label;
+                    idEl.replaceWith(span);
+                } else {
+                    idEl.textContent = label;
+                }
+            }
+
+            if (logoutBtn) logoutBtn.hidden = false;
+        } else {
+            if (idEl) {
+                idEl.textContent = "Войти по ID";
+
+                if (idEl.tagName === "A") {
+                    idEl.setAttribute("href", "/pages/index.html");
+                }
+            }
+
+            if (logoutBtn) logoutBtn.hidden = true;
+        }
+    } catch {
+        // Сервер недоступен — оставляем ссылку на вход.
+    }
+}
+
+document.addEventListener("DOMContentLoaded", syncPageSession);
+
+document.addEventListener("click", async event => {
+    const button = event.target.closest?.(".page-session-logout");
+    if (!button) return;
+
+    button.disabled = true;
+
+    await fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        credentials: "same-origin"
+    }).catch(() => {});
+
+    window.location.href = "/pages/index.html";
+});

@@ -28,12 +28,12 @@
   --orders-accent-hover: #3253ae;
 
   min-height: 100vh;
-  padding-top: 62px;
+  padding-top: 40px;
   padding-bottom: 64px;
   background-color: var(--orders-bg);
 }
 
-.orders-page .container {
+.orders-page .orders-content {
   max-width: 900px;
 }
 
@@ -263,8 +263,8 @@
   min-height: 22px;
   padding: 5px 11px;
   border-radius: 999px;
-  background-color: var(--orders-pill);
-  color: var(--orders-pill-text);
+  background-color: var(--status-bg, var(--orders-pill));
+  color: var(--status-text, var(--orders-pill-text));
   font-size: 9.5px;
   font-weight: 600;
   line-height: 1;
@@ -273,11 +273,37 @@
   white-space: nowrap;
 }
 
-.order-status--progress,
-.order-status--neutral { background-color: #565656; }
-.order-status--new { background-color: #385bc7; }
-.order-status--done { background-color: #46642e; }
-.order-status--cancelled { background-color: #683232; }
+/* Статусы: полупрозрачная плашка в тон статусу и текст того же оттенка. */
+.order-status--done {
+  --status-bg: rgba(21, 128, 61, 0.14);
+  --status-text: #166534;
+}
+
+.order-status--cancelled {
+  --status-bg: rgba(185, 28, 28, 0.12);
+  --status-text: #991b1b;
+}
+
+.order-status--progress {
+  --status-bg: rgba(58, 94, 195, 0.12);
+  --status-text: #3452b0;
+}
+
+.order-status--ready {
+  --status-bg: rgba(3, 105, 161, 0.12);
+  --status-text: #075985;
+}
+
+.order-status--new,
+.order-status--neutral {
+  --status-bg: rgba(75, 85, 99, 0.12);
+  --status-text: #374151;
+}
+
+.order-status--return {
+  --status-bg: rgba(180, 83, 9, 0.12);
+  --status-text: #92400e;
+}
 
 /* ==================== 7. АДАПТИВ ==================== */
 
@@ -297,7 +323,7 @@
 
 @media (max-width: 600px) {
   .orders-page {
-    padding-top: 26px;
+    padding-top: 20px;
     padding-bottom: 36px;
   }
 
@@ -517,10 +543,9 @@
   border: 0;
   border-radius: 6px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   text-decoration: none;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.15s ease;
@@ -616,6 +641,38 @@
 
   .orders-back:hover {
     color: #8fa9ff;
+  }
+
+  /* Цвета статусов в тёмной теме: полупрозрачная плашка и светлый текст. */
+  .order-status--done {
+    --status-bg: rgba(74, 222, 128, 0.16);
+    --status-text: #86efac;
+  }
+
+  .order-status--cancelled {
+    --status-bg: rgba(248, 113, 113, 0.16);
+    --status-text: #fca5a5;
+  }
+
+  .order-status--progress {
+    --status-bg: rgba(143, 169, 255, 0.16);
+    --status-text: #b8c8ff;
+  }
+
+  .order-status--ready {
+    --status-bg: rgba(125, 211, 252, 0.16);
+    --status-text: #a5e3ff;
+  }
+
+  .order-status--new,
+  .order-status--neutral {
+    --status-bg: rgba(203, 208, 216, 0.14);
+    --status-text: #d5d9e0;
+  }
+
+  .order-status--return {
+    --status-bg: rgba(251, 191, 36, 0.16);
+    --status-text: #fcd34d;
   }
 
   .orders-state-icon {

@@ -69,7 +69,7 @@
 
         if (!isAuthorized) {
             document.querySelectorAll(".menu-user-id").forEach(el => {
-                el.textContent = "ID: Не авторизован";
+                el.textContent = "Войти по ID";
             });
         }
     }

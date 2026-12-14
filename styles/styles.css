@@ -64,6 +64,85 @@ img {
     }
 }
 
+/* ==================== ID СОТРУДНИКА В ШАПКЕ ==================== */
+
+/* Заголовок страницы и блок пользователя в одной строке. */
+.page-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+}
+
+.page-session {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.page-session-id {
+    color: #7A7F8A;
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: default;
+}
+
+a.page-session-id[href] { cursor: pointer; }
+
+a.page-session-id[href]:hover { color: #3A5EC3; }
+
+.page-session-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    color: #7A7F8A;
+    border: 1px solid #DDE1E8;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.page-session-logout svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+.page-session-logout:hover {
+    color: #C92A2A;
+    border-color: rgba(201, 42, 42, 0.45);
+    background: rgba(201, 42, 42, 0.08);
+}
+
+.page-session-logout:active { transform: scale(0.97); }
+
+.page-session-logout[hidden] { display: none; }
+
+@media (prefers-color-scheme: dark) {
+    .page-session-id {
+        color: #F2F2F2;
+        opacity: 0.75;
+    }
+
+    a.page-session-id[href]:hover {
+        color: #8FA9FF;
+        opacity: 1;
+    }
+
+    .page-session-logout {
+        color: #F2F2F2;
+        border-color: #3A3D45;
+    }
+}
+
 /* ==================== ТЁМНАЯ ТЕМА ==================== */
 
 @media (prefers-color-scheme: dark) {

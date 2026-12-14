@@ -74,26 +74,33 @@ function getStatusVariant(status) {
 
     if (!value) return "neutral";
 
+    // Отменён / ошибка — кораллово-красный.
     if (
         value.includes("отмен") ||
         value.includes("отказ") ||
-        value.includes("cancel")
+        value.includes("ошиб") ||
+        value.includes("cancel") ||
+        value.includes("error") ||
+        value.includes("fail")
     ) {
         return "cancelled";
     }
 
+    // Возврат / на уточнении — янтарный.
     if (
-        value.includes("выполн") ||
-        value.includes("заверш") ||
-        value.includes("достав") ||
-        value.includes("готов") ||
-        value.includes("complete") ||
-        value.includes("done")
+        value.includes("возврат") ||
+        value.includes("возвращ") ||
+        value.includes("уточн") ||
+        value.includes("return") ||
+        value.includes("refund")
     ) {
-        return "done";
+        return "return";
     }
 
+    // В работе / готовится — синий. Проверяем раньше «готов»,
+    // иначе «готовится» попадёт в «готов к выдаче».
     if (
+        value.includes("готовит") ||
         value.includes("работ") ||
         value.includes("обработ") ||
         value.includes("progress") ||
@@ -102,9 +109,32 @@ function getStatusVariant(status) {
         return "progress";
     }
 
+    // Готов к выдаче / доставлен — голубой.
+    if (
+        value.includes("выдач") ||
+        value.includes("достав") ||
+        value.includes("готов") ||
+        value.includes("ready")
+    ) {
+        return "ready";
+    }
+
+    // Выполнен / завершён — зелёный.
+    if (
+        value.includes("выполн") ||
+        value.includes("заверш") ||
+        value.includes("успешн") ||
+        value.includes("complete") ||
+        value.includes("done")
+    ) {
+        return "done";
+    }
+
+    // Новый / на рассмотрении — нейтральный серый.
     if (
         value.includes("нов") ||
         value.includes("создан") ||
+        value.includes("рассмотр") ||
         value.includes("new") ||
         value.includes("created")
     ) {
@@ -348,7 +378,7 @@ async function loadOrdersHistory() {
             renderOrdersState({
                 variant: "login",
                 title: "Войдите в аккаунт",
-                text: "История заказов доступна после входа по ID сотрудника.",
+                text: "История заказов доступна после входа по ID.",
                 actionLabel: "Войти по ID",
                 actionHref: "/pages/index.html?login=1"
             });
