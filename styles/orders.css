@@ -183,6 +183,31 @@
   white-space: nowrap;
 }
 
+/* Комментарий к заказу */
+.order-card-comment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--orders-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.order-card-comment-label {
+  flex-shrink: 0;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.order-card-comment-text {
+  min-width: 0;
+  color: var(--orders-text);
+  overflow-wrap: anywhere;
+}
+
 /* ==================== 5. ИТОГОВАЯ СТРОКА ==================== */
 
 .order-card-footer {
@@ -435,19 +460,29 @@
 
 .orders-state-icon {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 64px;
   height: 64px;
   margin-bottom: 22px;
+  overflow: hidden;
   border-radius: 18px;
-  background-color: #edf1fb;
+  background-color: transparent;
   color: var(--orders-accent);
 }
 
 .orders-state-icon svg {
   width: 30px;
   height: 30px;
+}
+
+/* Логотип-аватар занимает всю иконку и не может вырваться за её границы. */
+.orders-state-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .orders-state--error .orders-state-icon {
@@ -584,7 +619,7 @@
   }
 
   .orders-state-icon {
-    background-color: rgba(58, 94, 195, 0.2);
+    background-color: transparent;
     color: #9ab2ff;
   }
 

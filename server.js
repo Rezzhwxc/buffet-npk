@@ -545,15 +545,9 @@ proxyGet(
     { auth: true }
 );
 
-proxyGet(
-    "/api/orders",
-    req => `/orders?employeeId=${encodeURIComponent(req.employeeId)}`,
-    "Ошибка загрузки заказов",
-    { auth: true }
-);
-
 app.post("/api/orders", requireAuth, async (req, res) => {
     const location = sanitizeControlChars(req.body?.location);
+    const comment = sanitizeControlChars(req.body?.comment).slice(0, 200);
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
 
     if (!items.length) {
@@ -581,6 +575,7 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         const order = await call1C("/orders", "POST", {
             employeeId: sanitizeControlChars(req.employeeId),
             location,
+            comment,
             items: normalizedItems
         });
         res.json(order);

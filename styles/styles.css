@@ -23,10 +23,22 @@ body {
     padding: 0;
     background-color: #F1F3F6;
     color: #252A33;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 body::-webkit-scrollbar {
     display: none;
+}
+
+/* Текст интерфейса не выделяется, но в полях ввода выделение нужно. */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
 }
 
 img {

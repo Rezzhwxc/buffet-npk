@@ -253,7 +253,27 @@ function createOrderCard(order) {
     total.append(totalLabel, totalValue);
     footer.append(cabinet, total);
 
-    card.append(header, table, footer);
+    const commentText = String(order.comment ?? order.orderComment ?? "").trim();
+
+    card.append(header, table);
+
+    if (commentText) {
+        const commentRow = document.createElement("div");
+        commentRow.className = "order-card-comment";
+
+        const commentLabel = document.createElement("span");
+        commentLabel.className = "order-card-comment-label";
+        commentLabel.textContent = "Комментарий:";
+
+        const commentValue = document.createElement("span");
+        commentValue.className = "order-card-comment-text";
+        commentValue.textContent = commentText;
+
+        commentRow.append(commentLabel, commentValue);
+        card.append(commentRow);
+    }
+
+    card.append(footer);
     return card;
 }
 
@@ -261,10 +281,7 @@ function createOrderCard(order) {
 
 const ORDERS_STATE_ICONS = {
     login: `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="8" r="3.5"></circle>
-            <path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"></path>
-        </svg>
+        <img class="orders-state-image" src="/img/user.png" alt="" width="64" height="64">
     `,
     empty: `
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

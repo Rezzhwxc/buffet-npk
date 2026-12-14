@@ -625,8 +625,6 @@
 
     /* Счётчик корзины обновляет cart.js (updateCartBadge), здесь только реакция на изменение. */
     window.addEventListener("cart:updated", () => {
-        updateCartBadge();
-
         if (!suppressMenuRender && allProducts.length && typeof applySearch === "function") {
             applySearch();
         }
@@ -731,9 +729,6 @@
             } else {
                 renderMenu(getFilteredByCategory(products));
             }
-
-            updateCartBadge();
-
         } catch (error) {
             console.error("Ошибка загрузки меню:", error);
             cardsGrid.innerHTML = "<p>Не удалось загрузить меню.</p>";
@@ -744,13 +739,12 @@
 
     function createProductImage(product) {
         const imageContainer = document.createElement("div");
-        imageContainer.className = "card-image is-loading";
+        imageContainer.className = "card-image";
 
         const hasImage = typeof product.image === "string" && product.image.trim() !== "";
         const code = String(product.code ?? "").trim();
 
         if (!hasImage || !code) {
-            imageContainer.classList.remove("is-loading");
             return imageContainer;
         }
 
@@ -758,25 +752,9 @@
         img.src = `${ENDPOINTS.image}?code=${encodeURIComponent(code)}`;
         img.alt = product.name ?? "Товар";
         img.decoding = "async";
-
-        const finishLoading = () => {
-            imageContainer.classList.remove("is-loading");
-            img.classList.add("is-loaded");
-        };
-
-        img.addEventListener("load", finishLoading, { once: true });
-
-        img.addEventListener("error", () => {
-            imageContainer.classList.remove("is-loading");
-            img.remove();
-        }, { once: true });
+        img.addEventListener("error", () => img.remove(), { once: true });
 
         imageContainer.appendChild(img);
-
-        // Если браузер уже взял картинку из кэша мгновенно
-        if (img.complete && img.naturalWidth > 0) {
-            finishLoading();
-        }
 
         return imageContainer;
     }
@@ -950,8 +928,6 @@
 
         if (!cardsGrid) return;
 
-        initProductControls();
-
         cardsGrid.innerHTML = "";
 
         if (!products.length) {
@@ -1035,7 +1011,6 @@
         }
 
         syncServerSession();
-        updateCartBadge();
 
         loginBtn?.addEventListener("click", openAuthModal);
         mobileLoginBtn?.addEventListener("click", openAuthModal);

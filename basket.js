@@ -62,9 +62,12 @@ function escapeHtml(value) {
 
 function getProductImageUrl(item) {
     const code = sanitizeSingleLine(item?.code);
-    const hasImage = typeof item?.image === "string" && item.image.trim() !== "";
+    const hasImage = item?.hasImage === true
+        || (item?.hasImage === undefined
+            && typeof item?.image === "string"
+            && item.image.trim() !== "");
 
-    if (code && (hasImage || item?.hasImage !== false)) {
+    if (code && hasImage) {
         return `${ENDPOINTS.image}?code=${encodeURIComponent(code)}`;
     }
 
@@ -268,21 +271,11 @@ function createItem(item) {
     `;
 
     const imageEl = article.querySelector(".basket-item-image");
-    if (imageEl) {
-        const markLoaded = () => imageEl.classList.add("is-loaded");
-
-        imageEl.addEventListener("load", markLoaded, { once: true });
-        imageEl.addEventListener("error", () => {
-            if (!imageEl.src.endsWith("/img/image.png")) {
-                imageEl.src = "/img/image.png";
-            }
-            markLoaded();
-        }, { once: true });
-
-        if (imageEl.complete && imageEl.naturalWidth > 0) {
-            markLoaded();
+    imageEl?.addEventListener("error", () => {
+        if (!imageEl.src.endsWith("/img/image.png")) {
+            imageEl.src = "/img/image.png";
         }
-    }
+    }, { once: true });
 
     return article;
 }
@@ -372,17 +365,18 @@ function closeReceipt() {
     unlockScroll();
 }
 
-function showReceipt(order, orderNumber = "") {
+function showReceipt(order, orderNumber = "", comment = "") {
     if (!receipt || !receiptOverlay) return;
 
     const itemsBox = receipt.querySelector(".receipt-items");
     itemsBox.innerHTML = "";
 
-    const titleEl = receipt.querySelector(".receipt-title");
-    if (titleEl) {
-        titleEl.textContent = orderNumber
-            ? `Заказ №${orderNumber} оформлен!`
-            : "Заказ оформлен!";
+    const numberEl = receipt.querySelector(".receipt-number");
+    const numberValueEl = receipt.querySelector(".receipt-number-value");
+    if (numberEl && numberValueEl) {
+        const number = String(orderNumber ?? "").trim();
+        numberValueEl.textContent = number;
+        numberEl.hidden = !number;
     }
 
     order.items.forEach(item => {
@@ -391,22 +385,26 @@ function showReceipt(order, orderNumber = "") {
 
         const name = document.createElement("span");
         name.className = "receipt-item-name";
-        name.textContent = `${item.name} (${item.qty} шт)`;
-
-        const dots = document.createElement("span");
-        dots.className = "receipt-item-dots";
-        dots.setAttribute("aria-hidden", "true");
+        name.textContent = `${item.name} × ${item.qty}`;
 
         const price = document.createElement("span");
         price.className = "receipt-item-price";
         price.textContent = formatPrice(item.price * item.qty);
 
-        row.append(name, dots, price);
+        row.append(name, price);
         itemsBox.appendChild(row);
     });
 
     receipt.querySelector(".receipt-count-value").textContent = `${order.count} шт.`;
     receipt.querySelector(".receipt-total-price").textContent = formatPrice(order.total);
+
+    const commentBox = receipt.querySelector(".receipt-comment");
+    const commentTextEl = receipt.querySelector(".receipt-comment-text");
+    if (commentBox && commentTextEl) {
+        const text = String(comment ?? "").trim();
+        commentTextEl.textContent = text;
+        commentBox.hidden = !text;
+    }
 
     receiptOverlay.hidden = false;
     lockScroll();
@@ -467,7 +465,7 @@ checkoutForm?.addEventListener("submit", async event => {
             total
         };
 
-        showReceipt(orderForReceipt, result.orderNumber);
+        showReceipt(orderForReceipt, result.orderNumber, comment);
         if (commentInput) {
             commentInput.value = "";
             updateCommentCounter();
@@ -485,7 +483,7 @@ checkoutForm?.addEventListener("submit", async event => {
             danger: true
         });
     } finally {
-        if (checkoutBtn) checkoutBtn.disabled = false;
+        if (checkoutBtn) checkoutBtn.disabled = getCart().length === 0;
         if (labelEl) labelEl.textContent = originalButtonText;
     }
 });

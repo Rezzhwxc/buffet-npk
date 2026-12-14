@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 446 446" width="446" height="446" role="img" aria-label="Заказ оформлен">
+  <defs>
+    <linearGradient id="success-blue-round" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5C7EE0"/>
+      <stop offset="0.55" stop-color="#3A5EC3"/>
+      <stop offset="1" stop-color="#2E4CA6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="223" cy="223" r="223" fill="url(#success-blue-round)"/>
+  <path d="M95 206 L178 290 L327 138" fill="none" stroke="#FFFFFF" stroke-width="57" stroke-linecap="butt" stroke-linejoin="miter"/>
+</svg>

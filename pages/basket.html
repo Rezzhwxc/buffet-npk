@@ -87,23 +87,33 @@
       <div class="receipt-overlay" id="receiptOverlay" hidden>
         <section class="receipt" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
           <div class="receipt-success-icon">
-            <img src="/img/succesOrder.png" alt="Успешно" class="receipt-success-image">
+            <img src="/img/check-mark.png" alt="" class="receipt-success-image">
           </div>
 
-          <h2 class="receipt-title" id="receipt-title">Заказ оформлен!</h2>
+          <h2 class="receipt-title" id="receipt-title">Заказ оформлен</h2>
 
-          <div class="receipt-details">
+          <p class="receipt-number" hidden>
+            <span class="receipt-number-sign">№</span>
+            <span class="receipt-number-value"></span>
+          </p>
+
+          <div class="receipt-panel">
             <div class="receipt-items"></div>
             <div class="receipt-summary">
               <div class="receipt-count">
-                <span class="receipt-label">Всего товаров:</span>
+                <span>Товаров</span>
                 <span class="receipt-count-value"></span>
               </div>
               <div class="receipt-total">
-                <span class="receipt-total-label">Итого:</span>
+                <span class="receipt-total-label">Итого</span>
                 <span class="receipt-total-price"></span>
               </div>
             </div>
+          </div>
+
+          <div class="receipt-comment" hidden>
+            <span class="receipt-comment-label">Комментарий</span>
+            <p class="receipt-comment-box"><span class="receipt-comment-text"></span></p>
           </div>
 
           <a href="/pages/index.html" class="receipt-done-button"><span>Готово</span></a>
