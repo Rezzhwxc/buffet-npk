@@ -142,15 +142,15 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  flex: 0 0 160px;
-  height: 35px;
-  padding: 0 16px;
+  flex: 0 0 176px;
+  height: 40px;
+  padding: 0 18px;
   background: var(--color-primary);
   color: var(--color-white);
   border: none;
-  border-radius: 5px;
+  border-radius: 6px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   text-decoration: none;
   cursor: pointer;
   transition: transform 0.2s ease, background 0.2s ease;
@@ -164,8 +164,8 @@
 .menu-user-buttons .button:active { transform: scale(0.96); }
 
 .menu-user-buttons .img-shop {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
 }
 
@@ -908,6 +908,14 @@ body:has(.auth-overlay:not(.hidden)) {
     margin: 16px -14px 0;
     padding: 6px 14px;
     background-color: var(--menu-sticky-bg);
+  }
+
+  /* Крупные кнопки «Заказы/Корзина»: удобнее нажимать пальцем. */
+  .menu-user-buttons .button {
+    height: 46px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 16px;
   }
 
   .menu-search {
