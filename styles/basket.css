@@ -102,7 +102,7 @@
 .cart-panel-title {
   margin: 0;
   color: var(--basket-text);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.3;
 }
@@ -117,7 +117,7 @@
   background: transparent;
   color: var(--basket-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   transition: color 0.2s ease, opacity 0.2s ease;
 }
@@ -185,7 +185,7 @@
   border-radius: 7px;
   background: rgba(37, 42, 51, 0.62);
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -208,8 +208,9 @@
 
 .basket-item-unit-label {
   margin: 0;
-  color: var(--basket-muted);
-  font-size: 13px;
+  color: #8c919b;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.3;
 }
 
@@ -347,7 +348,7 @@
 .order-total-price {
   margin: 0;
   color: var(--basket-text);
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1.25;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -367,8 +368,8 @@
 .cart-count-value {
   margin: 0;
   color: var(--basket-muted);
-  font-size: 12.5px;
-  line-height: 1.3;
+  font-size: 14px;
+  line-height: 1.35;
 }
 
 .cart-count-value,
@@ -385,7 +386,7 @@
 .delivery-label {
   margin-top: 2px;
   color: var(--basket-text);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.3;
   font-weight: 500;
 }
@@ -404,11 +405,20 @@
   border-radius: var(--basket-input-radius);
   outline: none;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.delivery-select::placeholder { color: var(--basket-muted); }
+.delivery-select::placeholder {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--basket-muted);
+  opacity: 1;
+}
 
 .delivery-select:focus {
   border-color: var(--basket-accent);
@@ -427,7 +437,7 @@
   border: 0;
   border-radius: 4px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -585,7 +595,7 @@
   border: 1px solid var(--basket-tile-border);
   background: var(--basket-tile);
   color: var(--basket-text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
@@ -612,7 +622,7 @@
   padding: 12px 8px;
   text-align: center;
   color: var(--basket-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ==================== 9. ЧЕК ==================== */
@@ -679,7 +689,7 @@
 
 .receipt-title {
   margin: -2px 0 0;
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1.3;
   font-weight: 700;
   text-align: center;
@@ -692,7 +702,7 @@
   align-items: baseline;
   gap: 5px;
   color: var(--receipt-text);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -715,7 +725,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 8px 0;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.45;
 }
 
@@ -761,7 +771,7 @@
 .receipt-total-price {
   margin: 0;
   color: var(--receipt-text);
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1.3;
   font-weight: 700;
 }
@@ -874,27 +884,29 @@
 
   .basket-title {
     margin-bottom: 8px;
-    font-size: 27px;
+    font-size: 30px;
   }
 
-  .back-to-menu { font-size: 13px; }
+  .back-to-menu { font-size: 16px; }
 
   .cart-panel-header {
-    min-height: 44px;
+    min-height: 46px;
     padding: 10px 14px;
     gap: 8px;
   }
 
-  .cart-panel-title { font-size: 12.5px; }
-  .clear-cart { font-size: 11px; }
+  .cart-panel-title { font-size: 14px; }
+  .clear-cart { font-size: 14px; }
 
   .cart-items-list { padding: 2px 14px 8px; }
 
+  .cart-empty { font-size: 16px; }
+
   .basket-item {
-    grid-template-columns: 76px minmax(0, 1fr) 74px;
+    grid-template-columns: 76px minmax(0, 1fr) 88px;
     grid-template-rows: auto auto;
     align-items: start;
-    column-gap: 12px;
+    column-gap: 10px;
     row-gap: 9px;
     padding: 14px 0;
   }
@@ -915,33 +927,36 @@
 
   .basket-item-category {
     padding: 2px 8px;
-    font-size: 9px;
+    font-size: 12px;
     letter-spacing: 0.35px;
   }
 
   .basket-item-title {
-    font-size: 13.5px;
+    font-size: 16px;
     line-height: 1.35;
   }
 
-  .basket-item-unit-label { font-size: 11px; }
+  .basket-item-unit-label {
+    font-size: 12px;
+    font-weight: 400;
+  }
 
   .quantity-counter {
     grid-column: 2;
     grid-row: 2;
-    width: 74px;
-    height: 26px;
+    width: 80px;
+    height: 30px;
     justify-self: start;
     align-self: end;
   }
 
-  .counter-btn { font-size: 13px; }
-  .counter-input { font-size: 11px; }
+  .counter-btn { font-size: 16px; }
+  .counter-input { font-size: 14px; }
 
   .basket-item-details {
     grid-column: 3;
     grid-row: 1 / 3;
-    min-height: 64px;
+    min-height: 68px;
     padding: 0;
   }
 
@@ -956,41 +971,48 @@
     height: 16px;
   }
 
-  .basket-item-total { font-size: 13.5px; }
-  .basket-item-unit-price { font-size: 10.5px; }
+  .basket-item-total { font-size: 16px; }
+  .basket-item-unit-price { font-size: 12px; }
 
   .order-summary {
     padding: 18px 16px 20px;
   }
 
   .order-total-title,
-  .order-total-price { font-size: 16px; }
+  .order-total-price { font-size: 20px; }
 
   .cart-count { margin-bottom: 22px; }
 
-  .cart-count-label,
-  .cart-count-value { font-size: 12px; }
+  .cart-count-label { font-size: 14px; }
+
+  .cart-count-value {
+    color: var(--basket-text);
+    font-size: 14px;
+    font-weight: 600;
+  }
 
   .checkout-form { gap: 9px; }
 
-  .delivery-label { font-size: 12.5px; }
+  .delivery-label { font-size: 14px; }
 
   .delivery-select {
-    height: 42px;
+    height: 44px;
     font-size: 16px;
   }
 
   .checkout-button {
-    min-height: 42px;
-    font-size: 12px;
+    min-height: 46px;
+    font-size: 14px;
   }
 
   .cabinet-tile {
-    min-height: 44px;
+    min-height: 46px;
     padding: 6px;
-    font-size: 11px;
+    font-size: 14px;
     overflow-wrap: anywhere;
   }
+
+  .cabinet-empty { font-size: 14px; }
 
   .receipt-overlay { padding: 12px; }
 
@@ -1007,34 +1029,34 @@
     margin-top: 0;
   }
 
-  .receipt-title { font-size: 21px; }
+  .receipt-title { font-size: 20px; }
 
   .receipt-number {
     margin-top: -4px;
     padding: 4px 10px;
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .receipt-item {
     gap: 10px;
     padding: 7px 0;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .receipt-summary { padding: 12px 0 14px; }
 
-  .receipt-count { font-size: 13px; }
+  .receipt-count { font-size: 14px; }
 
   .receipt-total-label,
-  .receipt-total-price { font-size: 19px; }
+  .receipt-total-price { font-size: 20px; }
 
-  .receipt-comment-label { font-size: 11.5px; }
+  .receipt-comment-label { font-size: 14px; }
 
-  .receipt-comment-box { font-size: 13.5px; }
+  .receipt-comment-box { font-size: 16px; }
 
   .receipt-done-button {
-    min-height: 46px;
-    font-size: 15px;
+    min-height: 50px;
+    font-size: 16px;
   }
 
   .modal-actions { flex-direction: column-reverse; }
@@ -1049,8 +1071,8 @@
   }
 
   .basket-item {
-    grid-template-columns: 64px minmax(0, 1fr) 66px;
-    column-gap: 10px;
+    grid-template-columns: 64px minmax(0, 1fr) 80px;
+    column-gap: 8px;
   }
 
   .basket-item-image {
@@ -1058,15 +1080,15 @@
     height: 58px;
   }
 
-  .basket-item-title { font-size: 12.5px; }
-  .basket-item-unit-label { font-size: 10.5px; }
-  .basket-item-details { min-height: 58px; }
-  .basket-item-total { font-size: 12.5px; }
-  .basket-item-unit-price { font-size: 10px; }
+  .basket-item-title { font-size: 14px; }
+  .basket-item-unit-label { font-size: 12px; }
+  .basket-item-details { min-height: 62px; }
+  .basket-item-total { font-size: 14px; }
+  .basket-item-unit-price { font-size: 12px; }
 
   .quantity-counter {
-    width: 70px;
-    height: 25px;
+    width: 76px;
+    height: 28px;
   }
 
   .cart-items-list { padding-left: 10px; padding-right: 10px; }
@@ -1106,6 +1128,8 @@
   }
 
   .clear-cart-icon { filter: invert(1); }
+
+  .basket-item-unit-label { color: #8e9095; }
 
   .cabinet-tile:hover,
   .cabinet-tile:focus-visible {
@@ -1151,15 +1175,27 @@
 .order-comment-textarea {
   width: 100%;
   min-height: 76px;
+  max-height: 200px;
   padding: 10px 12px;
   border-radius: var(--basket-input-radius);
   border: 1px solid var(--basket-control-border);
   background: var(--basket-input-bg);
   color: inherit;
-  font: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
   line-height: 1.4;
   resize: vertical;
   box-sizing: border-box;
+}
+
+.order-comment-textarea::placeholder {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--basket-muted);
+  opacity: 1;
 }
 
 .order-comment-textarea:focus {
@@ -1174,6 +1210,16 @@
 }
 
 .order-comment-counter {
-  font-size: 12px;
+  font-size: 14px;
   opacity: 0.65;
+}
+
+/* Блок комментария объявлен ниже адаптива, поэтому мобильные размеры заданы здесь. */
+@media (max-width: 600px) {
+  .order-comment-label { font-size: 16px; }
+  .order-comment-textarea { font-size: 16px; }
+  .order-comment-counter {
+    font-size: 12px;
+    opacity: 0.55;
+  }
 }

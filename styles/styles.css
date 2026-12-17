@@ -32,6 +32,14 @@ body::-webkit-scrollbar {
     display: none;
 }
 
+/* Единый шрифт сайта: элементы форм по умолчанию используют системный шрифт браузера. */
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
 /* Текст интерфейса не выделяется, но в полях ввода выделение нужно. */
 input,
 textarea,
@@ -87,14 +95,10 @@ img {
     font-size: 16px;
     letter-spacing: 0.04em;
     white-space: nowrap;
-    text-decoration: none;
     cursor: default;
 }
 
-a.page-session-id[href] { cursor: pointer; }
-
-a.page-session-id[href]:hover { color: #3A5EC3; }
-
+.page-session-login,
 .page-session-logout {
     display: inline-flex;
     align-items: center;
@@ -107,13 +111,21 @@ a.page-session-id[href]:hover { color: #3A5EC3; }
     border: 1px solid #DDE1E8;
     border-radius: 8px;
     cursor: pointer;
+    text-decoration: none;
     transition: 0.2s ease;
 }
 
+.page-session-login svg,
 .page-session-logout svg {
     display: block;
     width: 16px;
     height: 16px;
+}
+
+.page-session-login:hover {
+    color: #252A33;
+    border-color: #C5CAD4;
+    background: rgba(58, 94, 195, 0.06);
 }
 
 .page-session-logout:hover {
@@ -122,8 +134,10 @@ a.page-session-id[href]:hover { color: #3A5EC3; }
     background: rgba(201, 42, 42, 0.08);
 }
 
+.page-session-login:active,
 .page-session-logout:active { transform: scale(0.97); }
 
+.page-session-login[hidden],
 .page-session-logout[hidden] { display: none; }
 
 @media (prefers-color-scheme: dark) {
@@ -132,14 +146,39 @@ a.page-session-id[href]:hover { color: #3A5EC3; }
         opacity: 0.75;
     }
 
-    a.page-session-id[href]:hover {
-        color: #8FA9FF;
-        opacity: 1;
-    }
-
+    .page-session-login,
     .page-session-logout {
         color: #F2F2F2;
         border-color: #3A3D45;
+    }
+
+    .page-session-login:hover {
+        color: #fff;
+        border-color: rgba(128, 128, 128, 0.65);
+        background: rgba(128, 128, 128, 0.08);
+    }
+}
+
+/* В шапке это вторичное действие — на телефоне выглядит как блок входа в меню. */
+@media (max-width: 600px) {
+    .page-session { gap: 8px; }
+
+    .page-session-id {
+        font-size: 16px;
+        letter-spacing: 0.01em;
+    }
+
+    .page-session-login,
+    .page-session-logout {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+    }
+
+    .page-session-login svg,
+    .page-session-logout svg {
+        width: 18px;
+        height: 18px;
     }
 }
 

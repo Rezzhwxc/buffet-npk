@@ -26,6 +26,9 @@
 
   --border-subtle: #DDE1E8;
   --border-strong: #C9CFD9;
+
+  /* Фон липкой шапки меню на мобильных — совпадает с фоном страницы. */
+  --menu-sticky-bg: #F1F3F6;
 }
 
 /* ==================== 2. ШАПКА МЕНЮ И ПОИСК ==================== */
@@ -71,13 +74,13 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 8px 14px;
+  min-height: 42px;
+  padding: 9px 15px;
   background: #E7EAF0;
   border: 1px solid #DDE1E8;
   border-radius: 4px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.05em;
   line-height: 1.2;
@@ -227,7 +230,7 @@
   border: 1px solid #DDE1E8;
   border-radius: 12px;
   outline: none;
-  font-family: 'Inter';
+  font-family: inherit;
   font-size: 16px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -343,16 +346,16 @@
   left: 12px;
   z-index: 2;
   max-width: calc(100% - 24px);
-  padding: 5px 10px 4px;
+  padding: 5px 11px 4px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 7px;
   background: rgba(37, 42, 51, 0.62);
   color: #fff;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.4;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -397,7 +400,7 @@
   overflow-wrap: anywhere;
   margin: 0 0 4px;
   color: #252A33;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -417,9 +420,9 @@
   text-overflow: ellipsis;
   margin: 0;
   color: #252A33;
-  font-size: 18px;
+  font-size: 24px;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .card-btn {
@@ -473,7 +476,7 @@
   border: none;
   background: transparent;
   color: var(--color-white);
-  font-size: 23px;
+  font-size: 20px;
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -579,7 +582,7 @@ body:has(.auth-overlay:not(.hidden)) {
   display: block;
   margin: 0;
   color: var(--text-main);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
@@ -599,7 +602,7 @@ body:has(.auth-overlay:not(.hidden)) {
 .auth-field-label,
 .auth-label {
   color: var(--text-subtle);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -608,7 +611,7 @@ body:has(.auth-overlay:not(.hidden)) {
 .auth-label-wrap {
   margin: 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
   line-height: 1.5;
@@ -632,7 +635,7 @@ body:has(.auth-overlay:not(.hidden)) {
   border-radius: 12px;
   outline: none;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
   text-align: left;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -733,7 +736,7 @@ body:has(.auth-overlay:not(.hidden)) {
   border: 0;
   border-radius: 12px;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   overflow: hidden;
@@ -777,7 +780,7 @@ body:has(.auth-overlay:not(.hidden)) {
   border: 0;
   border-radius: 10px;
   color: #B91C1C;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -809,7 +812,7 @@ body:has(.auth-overlay:not(.hidden)) {
   height: 58px;
   padding: 0;
   text-align: center;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
 }
 
@@ -868,35 +871,83 @@ body:has(.auth-overlay:not(.hidden)) {
 }
 
 @media (max-width: 600px) {
-  .menu {
-    gap: 20px;
+  /* Липкая шапка меню: заголовок, кнопки «Заказы/Корзина» и поиск закреплены,
+     а плашки категорий прокручиваются вместе с товарами.
+     Обёртки раскрываются, чтобы липкие блоки растягивались на всю высоту страницы. */
+  .menu,
+  .menu > div:first-child,
+  .menu-user-actions {
+    display: contents;
   }
 
   .id-mobile {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    width: auto;
+    margin: 0 -14px;
+    padding: 8px 14px 6px;
+    background-color: var(--menu-sticky-bg);
     flex-wrap: wrap;
     row-gap: 8px;
   }
 
   .menu-title {
-    font-size: 24px;
+    font-size: 30px;
+    line-height: 34px;
+  }
+
+  .menu-tabs {
+    padding: 8px 0 0;
+  }
+
+  .menu-user-buttons {
+    position: sticky;
+    top: var(--menu-sticky-top-buttons, 48px);
+    z-index: 29;
+    margin: 16px -14px 0;
+    padding: 6px 14px;
+    background-color: var(--menu-sticky-bg);
+  }
+
+  .menu-search {
+    position: sticky;
+    top: var(--menu-sticky-top-search, 95px);
+    z-index: 28;
+    margin: 16px -14px 0;
+    padding: 6px 14px 8px;
+    background-color: var(--menu-sticky-bg);
   }
 
   .mobile-auth-controls {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
 
   #mobileId {
     display: block;
-    font-size: 13px;
+    font-size: 16px;
     letter-spacing: 0.01em;
+  }
+
+  .mobile-auth-controls .login-button,
+  .mobile-auth-controls .logout-button {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .mobile-auth-controls .login-icon,
+  .mobile-auth-controls .logout-icon {
+    width: 18px;
+    height: 18px;
   }
 
   .menu-user-top { display: none; }
 
   .cards-grid {
     gap: 12px;
-    margin-bottom: 30px;
+    margin: 12px 0 30px;
   }
 
   .card {
@@ -911,46 +962,75 @@ body:has(.auth-overlay:not(.hidden)) {
     height: 140px;
   }
 
+  .card-category {
+    padding: 4px 9px 3px;
+    font-size: 12px;
+  }
+
   .card-title {
-    font-size: 14px;
+    font-size: 16px;
     margin: 0 0 4px;
   }
 
   .card-price {
-    font-size: 16px;
+    font-size: 20px;
   }
 
   .card-btn {
-    padding: 9px 13px;
-    font-size: 13px;
+    padding: 10px 12px;
+    font-size: 14px;
   }
 
   .card-quantity-counter {
-    width: 112px;
-    height: 36px;
+    width: 116px;
+    height: 38px;
   }
 
   .card-counter-btn {
-    width: 34px;
+    width: 36px;
     font-size: 20px;
   }
 
   .card-counter-value {
-    font-size: 14px;
+    font-size: 16px;
   }
 
   .menu-tabs li {
-    min-height: 36px;
-    padding: 7px 10px;
-    font-size: 11px;
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 14px;
     letter-spacing: 0.04em;
   }
+
+  #index-search { font-size: 16px; }
 
   .auth-modal {
     padding: 28px 22px 30px;
   }
 
   .auth-form { max-width: none; }
+
+  .auth-modal h2,
+  #authOverlay .auth-modal h2 {
+    font-size: 20px;
+  }
+
+  .auth-field-label,
+  .auth-label {
+    font-size: 12px;
+  }
+
+  .auth-label-wrap { font-size: 14px; }
+
+  .auth-hint { font-size: 14px; }
+
+  .auth-modal input { font-size: 16px; }
+
+  .auth-modal button[type="submit"] { font-size: 16px; }
+
+  .auth-error { font-size: 14px; }
+
+  .auth-modal button.code-resend { font-size: 14px; }
 
   .auth-modal .code-boxes input {
     max-width: 46px;
@@ -992,6 +1072,8 @@ body:has(.auth-overlay:not(.hidden)) {
 
     --border-subtle: #3A3D45;
     --border-strong: #555861;
+
+    --menu-sticky-bg: #191B20;
   }
 
   .menu-title { color: #FFFFFF; }

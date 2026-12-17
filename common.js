@@ -129,43 +129,30 @@ document.addEventListener("pointerenter", event => {
  */
 async function syncPageSession() {
     const idEl = document.querySelector(".page-session-id");
+    const loginLink = document.querySelector(".page-session-login");
     const logoutBtn = document.querySelector(".page-session-logout");
 
-    if (!idEl && !logoutBtn) return;
+    if (!idEl && !loginLink && !logoutBtn) return;
 
     try {
         const { response, data } = await getJson(`${API_BASE}/auth/me`);
         const authorized = response.ok && data?.authorized && data.employeeId;
 
         if (authorized) {
-            if (idEl) {
-                const label = `ID: ${data.employeeId}`;
-
-                // Вошедший ID — не ссылка, поэтому заменяем её на обычный текст.
-                if (idEl.tagName === "A") {
-                    const span = document.createElement("span");
-                    span.className = "page-session-id";
-                    span.textContent = label;
-                    idEl.replaceWith(span);
-                } else {
-                    idEl.textContent = label;
-                }
-            }
-
+            if (loginLink) loginLink.hidden = true;
+            if (idEl) idEl.textContent = `ID: ${data.employeeId}`;
             if (logoutBtn) logoutBtn.hidden = false;
         } else {
-            if (idEl) {
-                idEl.textContent = "Войти по ID";
-
-                if (idEl.tagName === "A") {
-                    idEl.setAttribute("href", "/pages/index.html");
-                }
+            if (loginLink) {
+                loginLink.hidden = false;
+                loginLink.setAttribute("href", "/pages/index.html?login=1");
             }
 
+            if (idEl) idEl.textContent = "Войти по ID";
             if (logoutBtn) logoutBtn.hidden = true;
         }
     } catch {
-        // Сервер недоступен — оставляем ссылку на вход.
+        // Сервер недоступен — оставляем кнопку входа.
     }
 }
 

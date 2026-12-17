@@ -262,9 +262,11 @@ function createItem(item) {
                 ${formatPrice(item.price * item.qty)}
             </p>
 
-            <p class="basket-item-unit-price">
-                ${formatPrice(item.price)}
-            </p>
+            ${item.qty > 1 ? `
+                <p class="basket-item-unit-price">
+                    ${formatPrice(item.price)}
+                </p>
+            ` : ""}
         </div>
     `;
 

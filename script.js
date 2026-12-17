@@ -667,6 +667,34 @@
         });
     }
 
+    // Липкая шапка меню на мобильных: если строка «МЕНЮ / Войти по ID» переносится
+    // на две строки (например, длинное имя сотрудника), кнопки и поиск сдвигаются ниже.
+    function initStickyMenuOffsets() {
+        const idRow = document.querySelector(".id-mobile");
+        const buttonsRow = document.querySelector(".menu-user-buttons");
+        if (!idRow || !buttonsRow) return;
+
+        const update = () => {
+            const root = document.documentElement.style;
+            root.setProperty("--menu-sticky-top-buttons", `${idRow.offsetHeight}px`);
+            root.setProperty(
+                "--menu-sticky-top-search",
+                `${idRow.offsetHeight + buttonsRow.offsetHeight}px`
+            );
+        };
+
+        if (typeof ResizeObserver === "function") {
+            const observer = new ResizeObserver(update);
+            observer.observe(idRow);
+            observer.observe(buttonsRow);
+        } else {
+            window.addEventListener("resize", update);
+        }
+
+        window.addEventListener("orientationchange", update);
+        update();
+    }
+
     function renderMenuSkeletons(count = 8) {
         const cardsGrid = document.querySelector(".cards-grid");
         if (!cardsGrid) return;
@@ -1073,6 +1101,7 @@
         loadCaptcha();
 
         initCategoryTabs();
+        initStickyMenuOffsets();
         initProductControls();
         loadMenu();
     });
