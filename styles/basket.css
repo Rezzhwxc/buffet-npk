@@ -878,9 +878,18 @@
 
 /* Мобильные устройства */
 @media (max-width: 600px) {
-  .basket-container { padding: 20px 14px 40px; }
+  .basket-container { padding: 12px 14px 40px; }
 
-  .basket-header { margin-bottom: 24px; }
+  /* Липкая шапка: заголовок, вход и «Вернуться в меню» остаются сверху при прокрутке.
+     Отрицательные боковые отступы растягивают фон на всю ширину экрана. */
+  .basket-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: 0 -14px 14px;
+    padding: 8px 14px 10px;
+    background-color: var(--basket-bg);
+  }
 
   .basket-title {
     margin-bottom: 8px;
@@ -1066,6 +1075,14 @@
 /* Узкие экраны */
 @media (max-width: 370px) {
   .basket-container {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  /* Шапка тянется по тому же отступу 10px, что и контейнер. */
+  .basket-header {
+    margin-left: -10px;
+    margin-right: -10px;
     padding-left: 10px;
     padding-right: 10px;
   }

@@ -2,28 +2,39 @@
  * Общие функции для всех страниц.
  * Порядок разделов:
  * 1. Настройки
- * 2. Сессия сотрудника
- * 3. Текст и цены
- * 4. Запросы к API
- * 5. Ripple-эффект
+ * 2. Текст и цены
+ * 3. Запросы к API
+ * 4. Ripple-эффект
+ * 5. Сессия сотрудника в шапке
  */
 
-/* ==================== НАСТРОЙКИ ==================== */
+/* ==================== 1. НАСТРОЙКИ ==================== */
 
 const API_BASE = "/api";
 
-/* ==================== СЕССИЯ СОТРУДНИКА ==================== */
-
-// Данные сотрудника в браузере не хранятся: авторизация подтверждается
-// только серверной HttpOnly-сессией, а интерфейс узнаёт о входе через /api/auth/me.
-
-/* ==================== ТЕКСТ И ЦЕНЫ ==================== */
+/* ==================== 2. ТЕКСТ И ЦЕНЫ ==================== */
 
 function normalizeText(value) {
     return String(value ?? "")
         .toLowerCase()
         .replaceAll("ё", "е")
         .trim();
+}
+
+// Безопасно превращает значение в конечное число (иначе возвращает запасное).
+function toFiniteNumber(value, fallback = 0) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+}
+
+// Экранирует текст для вставки в HTML-шаблон (включая кавычки).
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
 }
 
 const priceFormatter = new Intl.NumberFormat("ru-RU", {
@@ -34,11 +45,10 @@ const priceFormatter = new Intl.NumberFormat("ru-RU", {
 });
 
 function formatPrice(value) {
-    const num = Number(value);
-    return priceFormatter.format(Number.isFinite(num) ? num : 0);
+    return priceFormatter.format(toFiniteNumber(value, 0));
 }
 
-/* ==================== ЗАПРОСЫ К API ==================== */
+/* ==================== 3. ЗАПРОСЫ К API ==================== */
 
 /**
  * POST JSON на наш API.
@@ -61,7 +71,8 @@ async function postJson(url, payload) {
 
 /**
  * GET JSON с нашего API.
- * Возвращает response и разобранное тело (null, если ответ не JSON).
+ * Возвращает response и разобранное тело (null, если тело не JSON),
+ * в том числе для ответов с ошибкой — чтобы показать текст ошибки сервера.
  */
 async function getJson(url) {
     const response = await fetch(url, {
@@ -70,11 +81,11 @@ async function getJson(url) {
         credentials: "same-origin"
     });
 
-    const data = response.ok ? await response.json().catch(() => null) : null;
+    const data = await response.json().catch(() => null);
     return { response, data };
 }
 
-/* ==================== RIPPLE-ЭФФЕКТ ==================== */
+/* ==================== 4. RIPPLE-ЭФФЕКТ ==================== */
 
 const RIPPLE_SELECTOR = [
     ".button",
@@ -121,7 +132,10 @@ document.addEventListener("pointerenter", event => {
     spawnRipple(button, event.clientX, event.clientY);
 }, true);
 
-/* ==================== ID СОТРУДНИКА В ШАПКЕ ==================== */
+/* ==================== 5. СЕССИЯ СОТРУДНИКА В ШАПКЕ ==================== */
+
+// Данные сотрудника в браузере не хранятся: вход подтверждается только
+// серверной HttpOnly-сессией, а интерфейс узнаёт о нём через /api/auth/me.
 
 /**
  * Показывает ID в шапке страниц, где есть блок .page-session.
@@ -158,16 +172,23 @@ async function syncPageSession() {
 
 document.addEventListener("DOMContentLoaded", syncPageSession);
 
+// Выход из аккаунта в шапке корзины и заказов.
 document.addEventListener("click", async event => {
     const button = event.target.closest?.(".page-session-logout");
-    if (!button) return;
+    if (!button || button.disabled) return;
 
     button.disabled = true;
 
-    await fetch(`${API_BASE}/auth/logout`, {
-        method: "POST",
-        credentials: "same-origin"
-    }).catch(() => {});
+    try {
+        const response = await fetch(`${API_BASE}/auth/logout`, {
+            method: "POST",
+            credentials: "same-origin"
+        });
 
-    window.location.href = "/pages/index.html";
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        window.location.href = "/pages/index.html";
+    } catch (error) {
+        console.error("Не удалось выйти:", error);
+        button.disabled = false;
+    }
 });

@@ -7,8 +7,6 @@
  * 4. Состояния и загрузка
  */
 
-// В самом модуле 1С фигурирует путь /hs/api/orders/history; проверь точный шаблон URL в конфигураторе
-
 /* ==================== 1. НАСТРОЙКИ И ЭЛЕМЕНТЫ ==================== */
 
 const ENDPOINTS = {
@@ -144,6 +142,8 @@ function getStatusVariant(status) {
     return "neutral";
 }
 
+// Переносит товары из заказа в корзину и открывает её.
+// Все позиции добавляются одной операцией, чтобы корзина сохранилась один раз.
 function repeatOrder(order, button) {
     const items = Array.isArray(order.items) ? order.items : [];
     if (!items.length) return;
@@ -157,23 +157,37 @@ function repeatOrder(order, button) {
         const code = String(item.code ?? "").trim();
         if (!code) return;
 
-        const qtyToAdd = Math.max(1, Math.floor(Number(item.qty) || 1));
+        const qtyToAdd = Math.min(
+            Math.max(Math.floor(toFiniteNumber(item.qty, 1)), 1),
+            MAX_QTY
+        );
         const existing = cart.find(entry => entry.code === code);
-        const currentQty = existing ? Number(existing.qty) || 0 : 0;
 
-        addToCart({
-            code,
-            name: item.name ?? "Товар",
-            price: Number(item.price) || 0,
-            category: item.category ?? "",
-            image: item.image ?? ""
-        });
+        if (existing) {
+            existing.qty = Math.min(existing.qty + qtyToAdd, MAX_QTY);
 
-        setQty(code, Math.min(currentQty + qtyToAdd, MAX_QTY));
+            if (!existing.category && item.category) {
+                existing.category = String(item.category).trim();
+            }
+            if (!existing.image && item.image) {
+                existing.image = String(item.image).trim();
+            }
+        } else {
+            cart.push({
+                code,
+                name: String(item.name ?? "Товар"),
+                price: Math.max(0, toFiniteNumber(item.price, 0)),
+                qty: qtyToAdd,
+                category: String(item.category ?? "").trim(),
+                image: String(item.image ?? "").trim()
+            });
+        }
+
         added += 1;
     });
 
     if (added > 0) {
+        saveCart(cart);
         window.location.href = "/pages/basket.html";
     } else {
         button.disabled = false;
@@ -199,7 +213,8 @@ function createOrderCard(order) {
 
     const title = document.createElement("h2");
     title.className = "order-card-title";
-    title.textContent = `Заказ № ${getOrderNumber(order)}`;
+    const orderNumber = getOrderNumber(order);
+    title.textContent = orderNumber ? `Заказ № ${orderNumber}` : "Заказ";
 
     const date = document.createElement("span");
     date.className = "order-card-date";
@@ -337,21 +352,25 @@ function renderOrdersState({
     actionHref = "",
     retry = false
 }) {
+    const safeVariant = ["login", "empty", "error", "loading"].includes(variant)
+        ? variant
+        : "empty";
+
     const action = retry
-        ? `<button type="button" class="orders-state-action" data-orders-retry>${actionLabel}</button>`
+        ? `<button type="button" class="orders-state-action" data-orders-retry>${escapeHtml(actionLabel)}</button>`
         : actionLabel
-            ? `<a class="orders-state-action" href="${actionHref}">${actionLabel}</a>`
+            ? `<a class="orders-state-action" href="${escapeHtml(actionHref)}">${escapeHtml(actionLabel)}</a>`
             : "";
 
-    const icon = variant === "loading"
+    const icon = safeVariant === "loading"
         ? `<span class="orders-state-spinner" aria-hidden="true"></span>`
-        : (ORDERS_STATE_ICONS[variant] || ORDERS_STATE_ICONS.empty);
+        : ORDERS_STATE_ICONS[safeVariant];
 
     ordersListEl.innerHTML = `
-        <section class="orders-state orders-state--${variant}" aria-live="polite">
+        <section class="orders-state orders-state--${safeVariant}" aria-live="polite">
             <div class="orders-state-icon" aria-hidden="true">${icon}</div>
-            <h2 class="orders-state-title">${title}</h2>
-            <p class="orders-state-text">${text}</p>
+            <h2 class="orders-state-title">${escapeHtml(title)}</h2>
+            <p class="orders-state-text">${escapeHtml(text)}</p>
             ${action}
         </section>
     `;
@@ -361,8 +380,12 @@ function renderOrdersState({
         ?.addEventListener("click", loadOrdersHistory);
 }
 
+let ordersLoading = false;
+
 async function loadOrdersHistory() {
-    if (!ordersListEl) return;
+    if (!ordersListEl || ordersLoading) return;
+
+    ordersLoading = true;
 
     renderOrdersState({
         variant: "loading",
@@ -386,7 +409,7 @@ async function loadOrdersHistory() {
         }
 
         if (!response.ok) {
-            throw new Error(data?.message || `HTTP ${response.status}`);
+            throw new Error(data?.error || data?.message || `HTTP ${response.status}`);
         }
 
         const orders = Array.isArray(data)
@@ -423,6 +446,8 @@ async function loadOrdersHistory() {
             actionLabel: "Повторить",
             retry: true
         });
+    } finally {
+        ordersLoading = false;
     }
 }
 

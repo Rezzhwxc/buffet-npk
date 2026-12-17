@@ -1,13 +1,14 @@
 /**
  * Сервер: прокси к 1С, авторизация по коду и сессии в HttpOnly cookie.
  * Порядок разделов:
- * 1. Конфигурация
- * 2. Запросы к 1С
- * 3. Сессии
- * 4. Капча
- * 5. Эндпоинты авторизации
- * 6. Прокси-роуты к 1С
- * 7. Запуск
+ * 1. Настройка Express и общие заголовки
+ * 2. Конфигурация и вспомогательные функции
+ * 3. Запросы к 1С
+ * 4. Сессии (HttpOnly cookie)
+ * 5. Капча
+ * 6. Эндпоинты авторизации
+ * 7. Прокси-роуты к 1С
+ * 8. Запуск
  */
 
 import dotenv from "dotenv";
@@ -17,13 +18,18 @@ import crypto from "crypto";
 import express from "express";
 import { createCanvas } from "canvas";
 
-const app = express();
-app.use(express.json());
+/* ==================== 1. НАСТРОЙКА EXPRESS И ОБЩИЕ ЗАГОЛОВКИ ==================== */
 
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "50kb" }));
+
+// Общие защитные заголовки для всех ответов API.
 app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
 
+    // Ответы авторизации нельзя кэшировать.
     if (req.path.startsWith("/api/auth")) {
         res.setHeader("Cache-Control", "no-store");
     }
@@ -31,32 +37,85 @@ app.use((req, res, next) => {
     next();
 });
 
+// Ошибки разбора JSON и слишком большие тела возвращаем понятным текстом, а не страницей Express.
 app.use((err, req, res, next) => {
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
         return res.status(400).json({ error: "Некорректный формат данных в запросе" });
     }
+
+    if (err?.type === "entity.too.large") {
+        return res.status(413).json({ error: "Запрос слишком большой" });
+    }
+
     next(err);
 });
 
-// ==================== 1. КОНФИГУРАЦИЯ ====================
+/* ==================== 2. КОНФИГУРАЦИЯ И ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ==================== */
+
 const PORT = process.env.PORT || 3000;
 const ONEC_BASE_URL = (process.env.ONEC_BASE_URL || "http://100.125.44.46/InfoBase/hs/api").replace(/\/+$/, "");
+
+if (!process.env.SESSION_SECRET) {
+    console.warn("SESSION_SECRET не задан: используется случайный ключ, сессии сбросятся после перезапуска");
+}
+
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_SECURE = process.env.COOKIE_SECURE === "true" ? "; Secure" : "";
 
 const CAPTCHA_TTL_MS = 2 * 60 * 1000;
+const CAPTCHA_TTL_LIMIT = 5000;
 const CHARS = "абвгдежзиклмнопрстуфхцчшщэюя";
 const ID_RE = /^\d+$/;
+const ID_MAX_LENGTH = 10;
+
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const MAX_CODE_REQUESTS = 5;
+const MAX_CODE_VERIFY_ATTEMPTS = 20;
+const AUTH_CODE_TIMEOUT_MS = 60 * 1000;
 
 const IMAGE_CACHE_TTL_MS = 60 * 60 * 1000;
+const IMAGE_CACHE_LIMIT = 500;
+const IMAGE_CACHE_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_CODE_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{1,32}$/;
 
+const MAX_ORDER_COMMENT_LENGTH = 200;
+const MAX_ORDER_LOCATION_LENGTH = 120;
+const MAX_ORDER_ITEM_CODE_LENGTH = 64;
+
+// Небольшие хранилища в памяти: капча, лимиты попыток и кэш картинок.
 const captchaStore = new Map();
 const rateLimitStore = new Map();
 const verifyLimitStore = new Map();
 const imageCache = new Map();
+let imageCacheBytes = 0;
 
+// Кладёт картинку в кэш, вытесняя старые записи по количеству и общему размеру.
+function setImageCache(code, entry) {
+    const previous = imageCache.get(code);
+    if (previous) {
+        imageCache.delete(code);
+        imageCacheBytes -= previous.buffer.length;
+    }
+
+    while (
+        imageCache.size >= IMAGE_CACHE_LIMIT ||
+        imageCacheBytes + entry.buffer.length > IMAGE_CACHE_MAX_TOTAL_BYTES
+    ) {
+        const oldestKey = imageCache.keys().next().value;
+        if (oldestKey === undefined) break;
+
+        const oldest = imageCache.get(oldestKey);
+        imageCache.delete(oldestKey);
+        imageCacheBytes -= oldest?.buffer?.length || 0;
+    }
+
+    imageCache.set(code, entry);
+    imageCacheBytes += entry.buffer.length;
+}
+
+// Периодическая чистка устаревших записей, чтобы хранилища не росли бесконечно.
 setInterval(() => {
     const now = Date.now();
     for (const [id, item] of captchaStore.entries()) {
@@ -69,22 +128,46 @@ setInterval(() => {
         if (item.resetAt <= now) verifyLimitStore.delete(key);
     }
     for (const [code, entry] of imageCache.entries()) {
-        if (entry.expiresAt <= now) imageCache.delete(code);
+        if (entry.expiresAt <= now) {
+            imageCache.delete(code);
+            imageCacheBytes -= entry.buffer.length;
+        }
     }
+    imageCacheBytes = Math.max(0, imageCacheBytes);
 }, 30 * 1000).unref?.();
 
+// Возвращает актуальный счётчик попыток: истёкшее окно начинается заново.
+function getLimitEntry(store, key, now) {
+    const entry = store.get(key);
+    if (!entry || entry.resetAt <= now) {
+        return { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    }
+    return entry;
+}
+
+// Убирает управляющие символы и лишние пробелы по краям строки.
 function sanitizeControlChars(value) {
     return String(value ?? "")
         .replace(/[\x00-\x1F\x7F]+/g, " ")
         .trim();
 }
 
-/** Возвращает нормализованный ID сотрудника или "" для некорректного. */
+/**
+ * Возвращает нормализованный ID сотрудника или "" для некорректного.
+ * Ограничение длины не даёт передать в 1С слишком большое число.
+ */
 function parseEmployeeId(value) {
     const employeeId = sanitizeControlChars(value);
-    return ID_RE.test(employeeId) && Number(employeeId) > 0 ? employeeId : "";
+
+    if (!ID_RE.test(employeeId) || employeeId.length > ID_MAX_LENGTH) {
+        return "";
+    }
+
+    const numericId = Number(employeeId);
+    return Number.isSafeInteger(numericId) && numericId > 0 ? employeeId : "";
 }
 
+// Заголовки запроса к 1С: Basic-авторизация и секретный ключ из .env.local.
 function buildOneCHeaders(accept = "application/json") {
     const headers = {
         "Accept": accept
@@ -108,8 +191,9 @@ function buildOneCHeaders(accept = "application/json") {
     return headers;
 }
 
-// ==================== 2. ЗАПРОСЫ К 1С ====================
+/* ==================== 3. ЗАПРОСЫ К 1С ==================== */
 
+// Единый тип ошибки для всех неудачных обращений к 1С.
 class OneCError extends Error {
     constructor(message, status = 502) {
         super(message);
@@ -118,6 +202,7 @@ class OneCError extends Error {
     }
 }
 
+// Запрос к 1С с таймаутом и единой обработкой ошибок.
 async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
     const options = {
         method,
@@ -132,8 +217,19 @@ async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
 
     try {
         response = await fetch(`${ONEC_BASE_URL}${path}`, options);
-    } catch {
-        throw new OneCError("1С недоступна. Проверьте подключение к серверу", 502);
+    } catch (error) {
+        // Таймаут и сетевая ошибка — разные ситуации, и пользователю нужен разный текст.
+        const isTimeout = error?.name === "TimeoutError" || error?.name === "AbortError";
+        const oneCError = new OneCError(
+            isTimeout
+                ? "Сервер 1С не ответил вовремя. Попробуйте ещё раз чуть позже"
+                : "1С недоступна. Проверьте подключение к серверу",
+            isTimeout ? 504 : 502
+        );
+
+        // Причину сохраняем для лога, но не отдаём её клиенту.
+        oneCError.cause = error;
+        throw oneCError;
     }
 
     const data = await response.json().catch(() => ({}));
@@ -153,15 +249,16 @@ async function call1C(path, method = "GET", body = null, timeoutMs = 15000) {
     return data;
 }
 
+// Отдаёт клиенту понятную ошибку 1С, не пропуская наружу неожиданные статусы.
 function sendOneCError(res, error, fallbackMessage) {
-    const status = [400, 429, 500].includes(error?.status) ? error.status : 502;
+    const status = [400, 429, 500, 504].includes(error?.status) ? error.status : 502;
 
     res.status(status).json({
         error: error?.message || fallbackMessage
     });
 }
 
-// ==================== 3. СЕССИИ (HTTP-ONLY COOKIE) ====================
+/* ==================== 4. СЕССИИ (HTTP-ONLY COOKIE) ==================== */
 
 function signSession(employeeId) {
     const payload = JSON.stringify({
@@ -189,8 +286,13 @@ function verifySession(cookieHeader) {
 
     try {
         const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-        if (!data.employeeId || data.exp <= Date.now()) return null;
-        return { employeeId: data.employeeId, legacyName: Boolean(data.name) };
+        const employeeId = parseEmployeeId(data?.employeeId);
+
+        if (!employeeId || !Number.isFinite(data?.exp) || data.exp <= Date.now()) {
+            return null;
+        }
+
+        return { employeeId, legacyName: Boolean(data.name) };
     } catch {
         return null;
     }
@@ -218,7 +320,7 @@ function requireAuth(req, res, next) {
     next();
 }
 
-// ==================== 4. КАПЧА ====================
+/* ==================== 5. КАПЧА ==================== */
 
 function generateCode(length = 5) {
     let result = "";
@@ -318,7 +420,7 @@ app.get("/api/captcha/new", (req, res) => {
     const image = renderCaptchaImage(code);
 
     // Ограничиваем размер хранилища, чтобы его нельзя было забить запросами.
-    if (captchaStore.size >= 5000) {
+    if (captchaStore.size >= CAPTCHA_TTL_LIMIT) {
         const oldestId = captchaStore.keys().next().value;
         captchaStore.delete(oldestId);
     }
@@ -331,7 +433,7 @@ app.get("/api/captcha/new", (req, res) => {
     res.json({ captchaId, image });
 });
 
-// ==================== 5. ЭНДПОИНТЫ АВТОРИЗАЦИИ ====================
+/* ==================== 6. ЭНДПОИНТЫ АВТОРИЗАЦИИ ==================== */
 
 app.post("/api/auth/request-code", async (req, res) => {
     const employeeId = parseEmployeeId(req.body?.employeeId);
@@ -363,9 +465,9 @@ app.post("/api/auth/request-code", async (req, res) => {
     }
 
     const now = Date.now();
-    const limit = rateLimitStore.get(employeeId) || { count: 0, resetAt: now + 10 * 60 * 1000 };
+    const limit = getLimitEntry(rateLimitStore, employeeId, now);
 
-    if (limit.count >= 5) {
+    if (limit.count >= MAX_CODE_REQUESTS) {
         return res.status(429).json({
             error: "Слишком много попыток. Подождите 10 минут"
         });
@@ -375,16 +477,17 @@ app.post("/api/auth/request-code", async (req, res) => {
     rateLimitStore.set(employeeId, limit);
 
     try {
+        // Отправка письма в 1С может занимать дольше обычного, поэтому таймаут увеличен.
         const data = await call1C("/auth/code", "POST", {
             employeeId: Number(employeeId)
-        }, 30000);
+        }, AUTH_CODE_TIMEOUT_MS);
 
         res.json({
             ok: true,
             expiresIn: Number(data.expiresIn) || 300
         });
     } catch (error) {
-        console.error("1С /auth/code:", error.message);
+        console.error("1С /auth/code:", error.message, error.cause?.code || error.cause?.name || "");
         sendOneCError(res, error, "Не удалось отправить код на почту");
     }
 });
@@ -402,9 +505,9 @@ app.post("/api/auth/verify-code", async (req, res) => {
     }
 
     const now = Date.now();
-    const attempt = verifyLimitStore.get(employeeId) || { count: 0, resetAt: now + 10 * 60 * 1000 };
+    const attempt = getLimitEntry(verifyLimitStore, employeeId, now);
 
-    if (attempt.count >= 20) {
+    if (attempt.count >= MAX_CODE_VERIFY_ATTEMPTS) {
         return res.status(429).json({
             error: "Слишком много попыток ввода кода. Подождите 10 минут"
         });
@@ -421,7 +524,8 @@ app.post("/api/auth/verify-code", async (req, res) => {
 
         verifyLimitStore.delete(employeeId);
 
-        const verifiedId = String(data.employeeId ?? employeeId);
+        // Доверяем только корректному ID: если 1С вернула что-то другое, остаётся исходный.
+        const verifiedId = parseEmployeeId(data.employeeId) || employeeId;
 
         setSessionCookie(res, verifiedId);
 
@@ -456,7 +560,7 @@ app.post("/api/auth/logout", (req, res) => {
     res.json({ ok: true });
 });
 
-// ==================== 6. ПРОКСИ-РОУТЫ К 1С ====================
+/* ==================== 7. ПРОКСИ-РОУТЫ К 1С ==================== */
 
 /**
  * Регистрирует GET-роут, который проксирует запрос в 1С.
@@ -509,19 +613,23 @@ app.get("/api/image", async (req, res) => {
             return res.status(response.status === 404 ? 404 : 502).end();
         }
 
-        const buffer = Buffer.from(await response.arrayBuffer());
-        if (!buffer.length) {
+        const arrayBuffer = await response.arrayBuffer();
+        if (!arrayBuffer.byteLength || arrayBuffer.byteLength > IMAGE_MAX_BYTES) {
             return res.status(404).end();
         }
 
-        const contentType = response.headers.get("content-type") || "image/jpeg";
+        const buffer = Buffer.from(arrayBuffer);
 
-        if (imageCache.size >= 500) {
-            const oldestKey = imageCache.keys().next().value;
-            imageCache.delete(oldestKey);
-        }
+        // Пропускаем только настоящие image/*-типы, иначе подставляем image/jpeg.
+        const rawContentType = (response.headers.get("content-type") || "")
+            .split(";")[0]
+            .trim()
+            .toLowerCase();
+        const contentType = /^image\/[a-z0-9.+-]+$/.test(rawContentType)
+            ? rawContentType
+            : "image/jpeg";
 
-        imageCache.set(rawCode, {
+        setImageCache(rawCode, {
             buffer,
             contentType,
             expiresAt: now + IMAGE_CACHE_TTL_MS
@@ -546,8 +654,8 @@ proxyGet(
 );
 
 app.post("/api/orders", requireAuth, async (req, res) => {
-    const location = sanitizeControlChars(req.body?.location);
-    const comment = sanitizeControlChars(req.body?.comment).slice(0, 200);
+    const location = sanitizeControlChars(req.body?.location).slice(0, MAX_ORDER_LOCATION_LENGTH);
+    const comment = sanitizeControlChars(req.body?.comment).slice(0, MAX_ORDER_COMMENT_LENGTH);
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
 
     if (!items.length) {
@@ -562,12 +670,13 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         return res.status(400).json({ error: "Не выбран кабинет доставки" });
     }
 
+    // Оставляем от позиции только код и целое количество в допустимых пределах.
     const normalizedItems = items.map(item => ({
-        code: sanitizeControlChars(item?.code),
-        qty: Math.trunc(Number(item?.qty)) || 1
+        code: sanitizeControlChars(item?.code).slice(0, MAX_ORDER_ITEM_CODE_LENGTH),
+        qty: Math.trunc(Number(item?.qty))
     }));
 
-    if (normalizedItems.some(item => !item.code || item.qty < 1 || item.qty > 99)) {
+    if (normalizedItems.some(item => !item.code || !Number.isFinite(item.qty) || item.qty < 1 || item.qty > 99)) {
         return res.status(400).json({ error: "Некорректный состав заказа" });
     }
 
@@ -580,11 +689,38 @@ app.post("/api/orders", requireAuth, async (req, res) => {
         });
         res.json(order);
     } catch (error) {
-        res.status(400).json({ error: error.message || "Не удалось оформить заказ" });
+        console.error("1С /orders:", error.message);
+        sendOneCError(res, error, "Не удалось оформить заказ");
     }
 });
 
-// ==================== 7. ЗАПУСК ====================
+// Неизвестные /api-маршруты отвечают JSON, а не HTML-страницей Express.
+app.use("/api", (req, res) => {
+    res.status(404).json({ error: "Маршрут не найден" });
+});
+
+// Последний обработчик ошибок: не отдаём клиенту стек и внутренние детали.
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+
+    const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 500
+        ? err.status
+        : 500;
+
+    if (status >= 500) {
+        console.error("Необработанная ошибка сервера:", err);
+    }
+
+    const message = status === 500
+        ? "Внутренняя ошибка сервера"
+        : status === 413
+            ? "Запрос слишком большой"
+            : "Некорректный запрос";
+
+    res.status(status).json({ error: message });
+});
+
+/* ==================== 8. ЗАПУСК ==================== */
 
 app.listen(PORT, () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);

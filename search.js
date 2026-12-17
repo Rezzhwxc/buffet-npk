@@ -7,16 +7,19 @@
  * 3. Инициализация
  */
 
-/* ==================== НАСТРОЙКИ ==================== */
+/* ==================== 1. НАСТРОЙКИ ==================== */
 
 const searchInput = document.getElementById("index-search");
 
-/* ==================== ПОИСК ==================== */
+/* ==================== 2. ПОИСК ==================== */
 
 function applySearch() {
+    if (typeof renderMenu !== "function") return;
+
+    const products = Array.isArray(window.allProducts) ? window.allProducts : [];
     const baseList = typeof getFilteredByCategory === "function"
-        ? getFilteredByCategory(allProducts)
-        : allProducts;
+        ? getFilteredByCategory(products)
+        : products;
 
     if (!searchInput) {
         renderMenu(baseList);
@@ -32,6 +35,7 @@ function applySearch() {
 
     const words = query.split(/\s+/);
 
+    // Ищем по названию: каждое слово запроса должно встретиться в названии.
     const found = baseList.filter(product => {
         const name = normalizeText(product.name);
         return words.every(word => name.includes(word));
@@ -40,6 +44,7 @@ function applySearch() {
     renderMenu(found, "Ничего не найдено");
 }
 
+// Задержка, чтобы не перерисовывать меню на каждое нажатие клавиши.
 function debounce(fn, delay = 200) {
     let timer;
     return (...args) => {
@@ -48,7 +53,7 @@ function debounce(fn, delay = 200) {
     };
 }
 
-/* ==================== ИНИЦИАЛИЗАЦИЯ ==================== */
+/* ==================== 3. ИНИЦИАЛИЗАЦИЯ ==================== */
 
 if (searchInput) {
     searchInput.addEventListener("input", debounce(applySearch, 200));

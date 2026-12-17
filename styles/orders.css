@@ -323,7 +323,7 @@
 
 @media (max-width: 600px) {
   .orders-page {
-    padding-top: 20px;
+    padding-top: 12px;
     padding-bottom: 36px;
   }
 
@@ -331,8 +331,20 @@
     font-size: 30px;
   }
 
+  /* Обёртка .container у шапки раскрывается, чтобы липкая шапка
+     растягивалась на всю высоту страницы, а не заканчивалась вместе с обёрткой. */
+  .orders-page > .container:first-child {
+    display: contents;
+  }
+
+  /* Липкая шапка: заголовок, вход и «Вернуться в меню» остаются сверху при прокрутке. */
   .orders-header {
-    margin-bottom: 26px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: 0 0 16px;
+    padding: 8px 14px 10px;
+    background-color: var(--orders-bg);
   }
 
   .orders-back {

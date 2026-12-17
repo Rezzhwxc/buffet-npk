@@ -26,6 +26,10 @@
     const CODE_LENGTH = 8;
     const RESEND_SECONDS = 60;
     const ID_RE = /^\d+$/;
+    const ID_MAX_LENGTH = 10;
+    const AUTH_BUTTON_TEXT = "Получить код на почту";
+    const CODE_HINT = "Если такой сотрудник есть, код отправлен на его почту";
+    const CODE_TIMEOUT_HINT = "1С отвечает дольше обычного. Если письмо ещё не пришло, подождите немного или запросите код повторно.";
 
     let allProducts = [];
     let activeCategory = "Все";
@@ -75,10 +79,19 @@
     }
 
     async function logoutEmployee() {
-        await fetch(ENDPOINTS.logout, {
-            method: "POST",
-            credentials: "same-origin"
-        }).catch(() => {});
+        try {
+            const response = await fetch(ENDPOINTS.logout, {
+                method: "POST",
+                credentials: "same-origin"
+            });
+
+            if (!response.ok && response.status !== 401) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+        } catch (error) {
+            console.error("Не удалось выйти:", error);
+            return;
+        }
 
         pendingId = "";
 
@@ -114,8 +127,8 @@
         if (codeOverlay) codeOverlay.classList.add("hidden");
         if (authOverlay) authOverlay.classList.remove("hidden");
 
+        // hideCaptcha сбрасывает капчу и сама обновляет доступность кнопки.
         hideCaptcha();
-        updateAuthBtn();
         authInput?.focus();
     }
 
@@ -180,7 +193,9 @@
         const captchaReady = !isCaptchaVisible()
             || (currentCaptchaId && captcha.length > 0);
 
-        authBtn.disabled = cooldown || !(ID_RE.test(id) && Number(id) > 0) || !captchaReady;
+        const idValid = ID_RE.test(id) && id.length <= ID_MAX_LENGTH && Number(id) > 0;
+
+        authBtn.disabled = cooldown || !idValid || !captchaReady;
     }
 
     function showAuthError(message, focusTarget = "authInput") {
@@ -343,6 +358,11 @@
             return;
         }
 
+        if (employeeId.length > ID_MAX_LENGTH) {
+            showAuthError("Слишком длинный ID", "authInput");
+            return;
+        }
+
         if (!isCaptchaVisible()) {
             const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -372,6 +392,7 @@
         }
 
         authBtn.disabled = true;
+        authBtn.textContent = "Отправляем...";
         clearAuthError();
 
         try {
@@ -390,8 +411,18 @@
                 }
 
                 if (response.status === 429) {
+                    // Капча уже потрачена сервером — сразу готовим новую на время паузы.
+                    await loadCaptcha();
                     showAuthError(data.error || "Слишком много попыток. Подождите", "authInput");
                     startAuthCooldown(RESEND_SECONDS);
+                    return;
+                }
+
+                if (response.status === 504) {
+                    // 1С могла отправить письмо с задержкой — даём сразу ввести код,
+                    // если оно придёт чуть позже.
+                    pendingId = employeeId;
+                    openCodeModal(RESEND_SECONDS, CODE_TIMEOUT_HINT);
                     return;
                 }
 
@@ -408,6 +439,7 @@
             console.error("Ошибка запроса кода:", error);
             showAuthError("Нет связи с сервером", "authInput");
         } finally {
+            authBtn.textContent = AUTH_BUTTON_TEXT;
             updateAuthBtn();
         }
     }
@@ -444,9 +476,12 @@
         });
     }
 
-    function openCodeModal(resendSeconds = RESEND_SECONDS) {
+    function openCodeModal(resendSeconds = RESEND_SECONDS, hintText = CODE_HINT) {
         const authOverlay = document.getElementById("authOverlay");
         const codeOverlay = document.getElementById("codeOverlay");
+        const hintEl = document.getElementById("codeHint");
+
+        if (hintEl) hintEl.textContent = hintText;
 
         getCodeCells().forEach(c => { c.value = ""; });
         clearCodeError();
@@ -606,6 +641,9 @@
                     .replace(/\D/g, "")
                     .slice(0, CODE_LENGTH);
 
+                // Сначала очищаем все ячейки, чтобы старые цифры не остались в хвосте.
+                cells.forEach(cell => { cell.value = ""; });
+
                 [...text].forEach((digit, k) => {
                     if (cells[k]) cells[k].value = digit;
                 });
@@ -759,7 +797,10 @@
             }
         } catch (error) {
             console.error("Ошибка загрузки меню:", error);
-            cardsGrid.innerHTML = "<p>Не удалось загрузить меню.</p>";
+
+            const message = document.createElement("p");
+            message.textContent = "Не удалось загрузить меню.";
+            cardsGrid.replaceChildren(message);
         }
     }
 
@@ -959,7 +1000,9 @@
         cardsGrid.innerHTML = "";
 
         if (!products.length) {
-            cardsGrid.innerHTML = `<p>${emptyText}</p>`;
+            const message = document.createElement("p");
+            message.textContent = emptyText;
+            cardsGrid.appendChild(message);
             return;
         }
 

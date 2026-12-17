@@ -5,8 +5,8 @@
  * 2. Утилиты
  * 3. Модальное подтверждение
  * 4. Отрисовка корзины
- * 5. Оформление заказа
- * 6. Чек
+ * 5. Чек
+ * 6. Оформление заказа
  * 7. Выбор кабинета
  * 8. Запуск
  */
@@ -50,14 +50,6 @@ function sanitizeSingleLine(value) {
     return String(value ?? "")
         .replace(/[\x00-\x1F\x7F]+/g, " ")
         .trim();
-}
-
-function escapeHtml(value) {
-    return String(value ?? "")
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
 }
 
 function getProductImageUrl(item) {
@@ -195,12 +187,18 @@ function createItem(item) {
     article.className = "basket-item";
     article.dataset.code = item.code;
 
+    // Все подставляемые в разметку значения экранируем или приводим к числу.
     const name = escapeHtml(item.name);
     const imageSrc = escapeHtml(getProductImageUrl(item));
     const category = String(item.category ?? "").trim();
     const categoryMarkup = category
         ? `<span class="basket-item-category">${escapeHtml(category)}</span>`
         : "";
+
+    const qty = Math.min(Math.max(Math.floor(toFiniteNumber(item.qty, 1)), 1), MAX_QTY);
+    const price = Math.max(0, toFiniteNumber(item.price, 0));
+    const totalPrice = formatPrice(price * qty);
+    const unitPrice = formatPrice(price);
 
     article.innerHTML = `
         <img
@@ -226,7 +224,7 @@ function createItem(item) {
             <input
                 type="number"
                 class="counter-input"
-                value="${item.qty}"
+                value="${qty}"
                 min="1"
                 max="${MAX_QTY}"
                 aria-label="Количество: ${name}"
@@ -259,12 +257,12 @@ function createItem(item) {
             </button>
 
             <p class="basket-item-total">
-                ${formatPrice(item.price * item.qty)}
+                ${totalPrice}
             </p>
 
-            ${item.qty > 1 ? `
+            ${qty > 1 ? `
                 <p class="basket-item-unit-price">
-                    ${formatPrice(item.price)}
+                    ${unitPrice}
                 </p>
             ` : ""}
         </div>
@@ -289,9 +287,10 @@ function render() {
     itemsList.innerHTML = "";
 
     if (cart.length === 0) {
-        itemsList.innerHTML = `
-            <p class="cart-empty">Корзина пуста</p>
-        `;
+        const empty = document.createElement("p");
+        empty.className = "cart-empty";
+        empty.textContent = "Корзина пуста";
+        itemsList.appendChild(empty);
     } else {
         cart.forEach(item => {
             itemsList.appendChild(createItem(item));
@@ -357,7 +356,7 @@ clearBtn?.addEventListener("click", async () => {
 
 commentInput?.addEventListener("input", updateCommentCounter);
 
-/* ==================== 6. ЧЕК ==================== */
+/* ==================== 5. ЧЕК ==================== */
 
 function closeReceipt() {
     if (!receiptOverlay || receiptOverlay.hidden) return;
@@ -365,10 +364,13 @@ function closeReceipt() {
     unlockScroll();
 }
 
+// Заполняет чек уже оформленного заказа и показывает его поверх страницы.
 function showReceipt(order, orderNumber = "", comment = "") {
-    if (!receipt || !receiptOverlay) return;
+    if (!receipt || !receiptOverlay || !Array.isArray(order?.items)) return;
 
     const itemsBox = receipt.querySelector(".receipt-items");
+    if (!itemsBox) return;
+
     itemsBox.innerHTML = "";
 
     const numberEl = receipt.querySelector(".receipt-number");
@@ -389,14 +391,19 @@ function showReceipt(order, orderNumber = "", comment = "") {
 
         const price = document.createElement("span");
         price.className = "receipt-item-price";
-        price.textContent = formatPrice(item.price * item.qty);
+        price.textContent = formatPrice(
+            Math.max(0, toFiniteNumber(item.price, 0)) *
+            Math.max(0, toFiniteNumber(item.qty, 0))
+        );
 
         row.append(name, price);
         itemsBox.appendChild(row);
     });
 
-    receipt.querySelector(".receipt-count-value").textContent = `${order.count} шт.`;
-    receipt.querySelector(".receipt-total-price").textContent = formatPrice(order.total);
+    const countValueEl = receipt.querySelector(".receipt-count-value");
+    const totalPriceEl = receipt.querySelector(".receipt-total-price");
+    if (countValueEl) countValueEl.textContent = `${order.count} шт.`;
+    if (totalPriceEl) totalPriceEl.textContent = formatPrice(order.total);
 
     const commentBox = receipt.querySelector(".receipt-comment");
     const commentTextEl = receipt.querySelector(".receipt-comment-text");
@@ -411,10 +418,14 @@ function showReceipt(order, orderNumber = "", comment = "") {
     receipt.querySelector(".receipt-done-button")?.focus();
 }
 
-/* ==================== 5. ОФОРМЛЕНИЕ ЗАКАЗА ==================== */
+/* ==================== 6. ОФОРМЛЕНИЕ ЗАКАЗА ==================== */
+
+let orderSubmitting = false;
 
 checkoutForm?.addEventListener("submit", async event => {
     event.preventDefault();
+
+    if (orderSubmitting) return;
 
     const cart = getCart();
     if (cart.length === 0) return;
@@ -433,10 +444,11 @@ checkoutForm?.addEventListener("submit", async event => {
         comment,
         items: cart.map(item => ({
             code: sanitizeSingleLine(item.code),
-            qty: item.qty
+            qty: Math.min(Math.max(Math.floor(Number(item.qty)) || 1, 1), MAX_QTY)
         }))
     };
 
+    orderSubmitting = true;
     if (checkoutBtn) checkoutBtn.disabled = true;
     const labelEl = checkoutBtn?.querySelector("span");
     const originalButtonText = labelEl?.textContent || "Заказать";
@@ -465,7 +477,8 @@ checkoutForm?.addEventListener("submit", async event => {
             total
         };
 
-        showReceipt(orderForReceipt, result.orderNumber, comment);
+        const orderNumber = result.orderNumber ?? result.orderId ?? "";
+        showReceipt(orderForReceipt, orderNumber, comment);
         if (commentInput) {
             commentInput.value = "";
             updateCommentCounter();
@@ -475,14 +488,21 @@ checkoutForm?.addEventListener("submit", async event => {
 
     } catch (error) {
         console.error("Ошибка оформления заказа:", error);
+
+        // Сетевая ошибка fetch приходит как TypeError с техническим текстом.
+        const message = error instanceof TypeError
+            ? "Проверьте соединение с сервером и попробуйте ещё раз."
+            : (error?.message || "Проверьте соединение с сервером.");
+
         await showConfirm({
             title: "Не удалось оформить заказ",
-            text: error.message || "Проверьте соединение с сервером.",
+            text: message,
             confirmText: "Закрыть",
             cancelText: null,
             danger: true
         });
     } finally {
+        orderSubmitting = false;
         if (checkoutBtn) checkoutBtn.disabled = getCart().length === 0;
         if (labelEl) labelEl.textContent = originalButtonText;
     }

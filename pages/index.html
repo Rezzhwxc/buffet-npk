@@ -84,7 +84,7 @@
     <div class="cards-grid"></div>
   </div>
 
-  <div class="auth-overlay" id="authOverlay">
+  <div class="auth-overlay hidden" id="authOverlay">
     <div class="auth-modal">
       <h2>Вход</h2>
       <form class="auth-form" id="authForm" novalidate>
@@ -115,7 +115,7 @@
     <div class="auth-modal">
       <h2>ПОДТВЕРЖДЕНИЕ</h2>
       <form class="auth-form" id="codeForm" novalidate>
-        <p class="auth-label auth-label-wrap">Если такой сотрудник есть, код отправлен на его почту</p>
+        <p class="auth-label auth-label-wrap" id="codeHint">Если такой сотрудник есть, код отправлен на его почту</p>
 
         <div class="code-boxes" id="codeBoxes">
           <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code">
